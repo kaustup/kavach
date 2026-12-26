@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kavach</string>
+    <string name="check">Check with Kavach</string>
+    <string name="message_guard">Kavach message warnings</string>
+    <string name="call_guard">Kavach call blocking</string>
+    <string name="tile">Check copied text</string>
+</resources>

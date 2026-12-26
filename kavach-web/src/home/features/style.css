@@ -1,0 +1,92 @@
+@scope (.features-root) {
+  :scope {
+    min-width: 320px;
+    -webkit-font-smoothing: antialiased;
+    --slot: color-mix(in oklab, var(--night) 80%, var(--sky));
+    --green: color-mix(in oklab, var(--sky-deep) 46%, var(--night));
+  }
+  * { box-sizing: border-box; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  a, button { -webkit-tap-highlight-color: transparent; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+  .features { position: relative; overflow: clip; padding-bottom: 96px; }
+
+  /* Heading: holds mid-screen while the cards arrive */
+  .intro { height: 708px; margin-bottom: 96px; }
+  .headline { position: sticky; top: calc(50vh - 156px); width: max-content; margin: 0 auto; text-align: center; }
+  h2 { margin: 0; font-size: 96px; font-weight: 600; line-height: 1.1; letter-spacing: -0.045em; }
+  .more {
+    display: flex; align-items: center; gap: 10px;
+    width: max-content; height: 52px; margin: 48px auto 0; padding: 0 18px 0 22px;
+    border-radius: 100px; background: var(--soft);
+    font-size: 20px; font-weight: 500; letter-spacing: -0.01em;
+    transition: background-color .2s;
+  }
+  .more svg { transition: transform .2s; }
+  .more:hover { background: var(--sky); }
+  .more:hover svg { transform: translate(2px, -2px); }
+
+  /* Toolbar */
+  .carousel { padding: 24px 48px 0; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; height: 56px; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+  .expanded .toolbar { opacity: 1; visibility: visible; }
+  .badge { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 24px 0 16px; border-radius: 100px; background: var(--paper); }
+  .badge svg { width: 28px; height: 28px; }
+  h3 { margin: 0; font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; }
+  .arrows { display: flex; gap: 4px; padding: 4px; border-radius: 100px; background: var(--paper); }
+  .arrows button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--soft); cursor: pointer; transition: background-color .2s; }
+  .arrows button:hover { background: var(--sky); }
+  .arrows button[aria-disabled="true"] { background: transparent; opacity: .4; cursor: default; }
+
+  /* Cards: a centred stack that fans out into the carousel */
+  .track-window { margin-top: 24px; padding: 48px 0; touch-action: pan-y; user-select: none; }
+  .track-window:active { cursor: grabbing; }
+  ul {
+    --per-view: 3; --gap: 32px; --stack-start: calc(100% - 16px);
+    display: flex; gap: var(--gap); margin: 0; padding: 0; list-style: none;
+    transform: translateX(calc(var(--position) * (100% + var(--gap)) / var(--per-view) * -1));
+    transition: transform .7s var(--ease);
+  }
+  ul.dragging { transition-duration: 0s; }
+  ul.coasting { transition-duration: 1.5s; }
+  li {
+    position: relative;
+    flex: 0 0 calc((100% - var(--gap) * (var(--per-view) - 1)) / var(--per-view));
+    aspect-ratio: 428 / 573;
+    transform: translateX(calc(var(--stack-start) - var(--i) * (100% + var(--gap) - 24px)));
+    transition: transform .85s var(--ease);
+  }
+  .expanded li { transform: none; }
+
+  .card { position: relative; display: block; height: 100%; overflow: hidden; container-type: inline-size; border-radius: 24px; color: var(--ink); }
+  .card.sky { background: var(--sky); }
+  .card.night { background: var(--night); color: var(--paper); }
+  .card.white { background: var(--paper); }
+  .card.green { background: var(--green); color: var(--paper); }
+  .card.grey { background: var(--soft); }
+  .card p { position: relative; margin: 0; padding: 11.2cqi 9cqi 0 11.2cqi; font-size: 7cqi; font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; text-wrap: balance; pointer-events: none; }
+
+  @media (max-width: 1023px) {
+    .features { padding-bottom: 48px; }
+    h2 { font-size: 72px; }
+    ul { --per-view: 2; --stack-start: calc(50% - 32px); }
+  }
+  @media (max-width: 700px) {
+    .intro { height: 584px; }
+    .headline { top: 200px; }
+    h2 { font-size: clamp(38px, 12vw, 52px); }
+    .more { margin-top: 32px; font-size: 18px; }
+    .carousel { padding: 24px 24px 0; }
+    .toolbar { opacity: 1; visibility: visible; }
+    .badge { height: 52px; }
+    h3 { font-size: 20px; }
+    .track-window { margin-top: 0; padding: 32px 0; }
+    ul { --per-view: 1; --gap: 12px; }
+    li { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ul, li, .toolbar, .more svg { transition: none; }
+  }
+}

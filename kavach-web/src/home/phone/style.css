@@ -1,0 +1,140 @@
+@scope (.phone-root) {
+  * { box-sizing: border-box; }
+  :scope { --coral: #ff9f8a; --butter: #ffe07a; -webkit-font-smoothing: antialiased; }
+
+  section { --gap: 32px; --edge: 48px; padding: 96px 0 144px; overflow: clip; }
+
+  .heading { padding: 0 20px; text-align: center; }
+  h2 { margin: 0; font-size: 96px; font-weight: 600; line-height: 1.1; letter-spacing: -0.045em; }
+  .keep { white-space: nowrap; }
+  .heading p { margin: 36px 0 0; font-size: 24px; line-height: 32px; letter-spacing: -0.01em; color: var(--muted); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    max-width: 1560px;
+    margin: 72px auto 0;
+    padding: 0 var(--edge);
+  }
+  .card { display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; }
+  .card.paper { background: var(--paper); }
+  .card.butter { background: var(--butter); }
+  .card.sky { background: var(--sky); }
+  .card.night {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    align-items: center;
+    gap: 64px;
+    padding: 64px;
+    background: var(--night);
+    color: var(--paper);
+  }
+
+  .copy { padding: 36px 36px 0; }
+  h3 { margin: 0; font-size: 28px; font-weight: 500; line-height: 36px; letter-spacing: -0.02em; }
+  .copy p { margin: 12px 0 0; font-size: 18px; line-height: 28px; letter-spacing: -0.01em; }
+  .night .copy { max-width: 640px; padding: 0; }
+  .night .copy p { margin-top: 20px; color: var(--muted-dark); }
+  .night .copy .lead { font-size: 36px; font-weight: 500; line-height: 1.22; letter-spacing: -0.03em; color: var(--paper); }
+
+  .note { margin: 40px 0 0; padding: 0 var(--edge); text-align: center; font-size: 18px; line-height: 28px; color: var(--muted); }
+
+  /* The stop screen. These styles are the finished picture; the animation only leads up to it. */
+  .screen { position: relative; overflow: hidden; padding: 40px 24px 24px; border-radius: 40px; background: var(--night-raised); }
+  .cover { position: absolute; inset: 0; background: var(--coral); }
+  .words { position: relative; display: grid; align-items: end; padding: 0 8px; }
+  .words p { grid-area: 1 / 1; margin: 0; }
+  .calling { font-size: 24px; font-weight: 500; color: var(--paper); opacity: 0; }
+  .stop { font-size: 60px; font-weight: 600; line-height: 1.02; letter-spacing: -0.045em; color: var(--ink); }
+  .screen ul { position: relative; display: grid; gap: 8px; margin: 32px 0 0; padding: 12px; border-radius: 28px; background: var(--paper); list-style: none; }
+  .screen li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-radius: 18px;
+    background: var(--butter);
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .screen li span { flex: 1; }
+  .screen li svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .screen li .tick { stroke-width: 3; }
+
+  /* Small drawings */
+  .art { display: block; width: 100%; max-width: 420px; margin: auto auto 0; padding: 28px 20px 24px; }
+  .art text { fill: var(--ink); font-weight: 500; letter-spacing: -0.02em; }
+  .art .bold { font-weight: 600; letter-spacing: -0.03em; }
+  .art .t-paper { fill: var(--paper); }
+  .art .t-quiet { fill: var(--muted-dark); }
+  .art .t-sky { fill: var(--sky); }
+  .f-ink { fill: var(--ink); }
+  .f-paper { fill: var(--paper); }
+  .f-mist { fill: var(--mist); }
+  .f-soft { fill: var(--soft); }
+  .f-sky { fill: var(--sky); }
+  .f-coral { fill: var(--coral); }
+  .s-ink { fill: none; stroke: var(--ink); stroke-width: 7; }
+  .guard { stroke: var(--ink); stroke-width: 9; stroke-linejoin: round; }
+
+  @media (max-width: 1279px) {
+    section { --gap: 24px; --edge: 32px; }
+    h2 { font-size: 72px; }
+    .heading p { margin-top: 24px; }
+    .copy { padding: 28px 28px 0; }
+    .card.night { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 40px; padding: 40px; }
+    .night .copy .lead { font-size: 28px; }
+  }
+  /* Three columns no longer fit: words beside the drawing, one card a row */
+  @media (max-width: 1023px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .card:not(.night) { flex-direction: row; align-items: center; }
+    .card:not(.night) .copy { flex: 1; padding: 28px 0 28px 40px; }
+    .art { flex: 0 0 46%; margin: 0; }
+  }
+  @media (max-width: 767px) {
+    section { --gap: 16px; --edge: 20px; padding: 48px 0 80px; }
+    h2 { font-size: clamp(38px, 12vw, 52px); }
+    .heading p { font-size: 20px; line-height: 28px; }
+    .grid { margin-top: 48px; }
+    .card.night { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 28px 20px 20px; }
+    .night .copy { padding: 0 8px; }
+    .night .copy .lead { font-size: 24px; }
+    .card:not(.night) { flex-direction: column; align-items: stretch; }
+    .card:not(.night) .copy { flex: none; padding: 28px 28px 0; }
+    .art { flex: none; margin: 0 auto; }
+    .screen { padding: 32px 16px 16px; border-radius: 32px; }
+    .stop { font-size: 48px; }
+    .screen li { padding: 8px 12px; font-size: 17px; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cover { animation: phone-cover 0.6s 2.1s var(--ease) both paused; }
+    .calling { animation: phone-calling 0.3s 2.1s both paused; }
+    .stop { animation: phone-stop 0.6s 2.2s var(--ease) both paused; }
+    .screen li { animation: phone-sign 0.4s calc(0.5s + var(--i) * 1.2s) both paused; }
+    .tick { animation: phone-tick 0.5s calc(0.6s + var(--i) * 1.2s) var(--ease) both paused; }
+    .seen :is(.cover, .calling, .stop, li, .tick) { animation-play-state: running; }
+  }
+}
+
+@keyframes phone-cover {
+  from { transform: translateY(-101%); }
+}
+@keyframes phone-calling {
+  from { opacity: 1; }
+}
+@keyframes phone-stop {
+  from { opacity: 0; transform: translateY(-16px); }
+}
+@keyframes phone-sign {
+  from { background: var(--mist); color: var(--muted); }
+}
+@keyframes phone-tick {
+  from { opacity: 0; transform: scale(0); }
+}

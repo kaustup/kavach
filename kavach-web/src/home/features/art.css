@@ -1,0 +1,75 @@
+/* The feature drawings. Used by the homepage carousel and the dashboard banners (.kv-scene). */
+@scope (.features-root, .kv-scene) {
+  :scope {
+    --slot: color-mix(in oklab, var(--night) 80%, var(--sky));
+    --green: color-mix(in oklab, var(--sky-deep) 46%, var(--night));
+  }
+  .art { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ink { fill: var(--ink); }
+  .paper { fill: var(--paper); }
+  .mist { fill: var(--mist); }
+  .soft { fill: var(--soft); }
+  .art .sky { fill: var(--sky); }
+  .deep { fill: var(--sky-deep); }
+  .coral { fill: #ff9f8a; }
+  .butter { fill: #ffe07a; }
+  .lamp { fill: color-mix(in oklab, var(--ink) 72%, var(--paper)); }
+  .slot { fill: var(--slot); opacity: .62; }
+  .rounded { stroke-width: 9; stroke-linejoin: round; }
+  .rounded.ink { stroke: var(--ink); }
+  .rounded.deep { stroke: var(--sky-deep); }
+  .check { fill: none; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+  .check.thin { stroke-width: 7; }
+  .on-ink { stroke: var(--sky); }
+  .on-light { stroke: var(--ink); }
+  text { font-weight: 500; letter-spacing: -0.02em; }
+  .t-paper { fill: var(--paper); }
+  .t-ink { fill: var(--ink); }
+  .t-quiet { fill: var(--muted-dark); opacity: .7; }
+  .t-bold { font-weight: 600; letter-spacing: -0.045em; }
+
+  .loop { animation: 6s infinite paused; }
+  .card:is(:hover, :focus-visible, .play) .loop { animation-play-state: running; }
+
+  .pop { animation-name: features-pop; }
+  .pick-a { animation-delay: -1.3s; }
+  .pick-b { animation-delay: -.7s; }
+  .pick-c { animation-delay: -5.9s; }
+  .dial-badge { animation-name: features-dial-badge; animation-delay: -2.4s; }
+  .rotor { animation-name: features-rotor; }
+  .ring-phone { animation-name: features-ring; animation-duration: 3s; }
+  .reel { animation-name: features-reel; animation-duration: 7s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card:is(:hover, :focus-visible, .play) .loop { animation-play-state: paused; }
+  }
+}
+
+@keyframes features-pop {
+  0%, 2% { transform: scale(0); }
+  6% { transform: scale(1.18); }
+  10%, 72% { transform: scale(1); }
+  77%, 100% { transform: scale(0); }
+}
+@keyframes features-dial-badge {
+  0%, 25% { transform: scale(0); }
+  30% { transform: scale(1.15); }
+  34%, 70% { transform: scale(1); }
+  75%, 100% { transform: scale(0); }
+}
+@keyframes features-rotor {
+  0% { transform: rotate(18deg); animation-timing-function: cubic-bezier(.6, 0, .3, 1); }
+  52%, 100% { transform: rotate(138deg); }
+}
+@keyframes features-ring {
+  0%, 44%, 100% { transform: rotate(-6deg); }
+  6%, 18%, 30% { transform: rotate(-1deg); }
+  12%, 24%, 36% { transform: rotate(-11deg); }
+}
+@keyframes features-reel {
+  0%, 10% { transform: translateY(0); animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  17%, 35% { transform: translateY(-68px); animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  42%, 60% { transform: translateY(-136px); animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  67%, 85% { transform: translateY(-204px); animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  92%, 100% { transform: translateY(-272px); }
+}

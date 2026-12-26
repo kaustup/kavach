@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">कवच</string>
+    <string name="check">कवचमा जाँच्नुहोस्</string>
+    <string name="message_guard">कवच सन्देश चेतावनी</string>
+    <string name="call_guard">कवच कल ब्लकिङ</string>
+    <string name="tile">कपी गरेको जाँच</string>
+</resources>

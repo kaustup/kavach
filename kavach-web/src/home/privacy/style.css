@@ -1,0 +1,220 @@
+@keyframes privacy-rise {
+  from { opacity: 0; translate: 0 32px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@scope (.privacy-root) {
+  :scope {
+    /* Card colours. Sky and paper come from the brand. */
+    --coral: #ff9f8a;
+    --coral-deep: #f98872;
+    --butter: #ffe07a;
+    --butter-deep: #f0a92e;
+    -webkit-font-smoothing: antialiased;
+  }
+  * { box-sizing: border-box; }
+
+  #privacy {
+    --per-view: 3;
+    --gap: 32px;
+    --fan: 24px; /* offset between cards while stacked */
+    --edge: 48px;
+    padding: 96px 0 144px;
+    overflow: clip;
+    color: var(--paper);
+  }
+
+  /* Heading */
+  .heading-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 708px;
+  }
+  .heading {
+    text-align: center;
+    transform: translateY(96px);
+    animation: privacy-rise 1.2s var(--ease) both paused;
+  }
+  .dark .heading { animation-play-state: running; }
+  h2 {
+    margin: 0;
+    font-size: 96px;
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+  }
+  .more-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    height: 52px;
+    margin: 44px auto 0;
+    padding: 0 18px 0 24px;
+    border-radius: 26px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    transition: background-color 0.18s;
+  }
+  .more-link svg { transition: transform 0.2s; }
+  .more-link:hover { background: var(--sky); }
+  .more-link:hover svg { transform: translate(2px, -2px); }
+
+  /* Toolbar */
+  .carousel { margin: 0 var(--edge); }
+  .toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    height: 152px;
+    padding-top: 24px;
+    opacity: 0;
+    transition: opacity 0.65s;
+  }
+  .spread .toolbar { opacity: 1; }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 56px;
+    padding: 0 24px 0 20px;
+    border-radius: 28px;
+    background: var(--night-raised);
+  }
+  .label svg { color: var(--sky); }
+  h3 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .controls {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+    padding: 4px;
+    border-radius: 28px;
+    background: var(--night-raised);
+  }
+  .controls button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--sky);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  .controls button:hover { background: var(--paper); }
+  .controls button:disabled {
+    background: transparent;
+    color: var(--muted);
+    cursor: default;
+  }
+
+  /* Rail. Percentages: the list is as wide as the rail, each card as wide as itself. */
+  .rail {
+    height: 571px;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+  .rail:active { cursor: grabbing; }
+  ul {
+    display: flex;
+    gap: var(--gap);
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transform: translateX(calc(var(--slide) * (-100% - var(--gap)) / var(--per-view) + var(--drag, 0px)));
+    transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  ul.dragging { transition: none; }
+  li {
+    flex: none;
+    width: calc((100% - (var(--per-view) - 1) * var(--gap)) / var(--per-view));
+    height: 100%;
+    border-radius: 24px;
+    z-index: calc(4 - var(--i));
+    user-select: none;
+    transform: translateX(calc((var(--per-view) - 1) / 2 * (100% + var(--gap)) - 1.5 * var(--fan) + var(--i) * (var(--fan) - 100% - var(--gap))));
+    transition: transform 1s var(--ease);
+  }
+  .spread li { transform: none; }
+
+  /* Cards */
+  .card {
+    position: relative;
+    height: 100%;
+    margin: 0;
+    padding: 44px;
+    clip-path: inset(0 round 24px);
+    color: var(--ink);
+  }
+  .paper { background: var(--paper); }
+  .coral { background: var(--coral); }
+  .butter { background: var(--butter); }
+  .sky { background: var(--sky); }
+  .card p { margin: 0; text-wrap: balance; }
+  .card .title {
+    max-width: 12.5em;
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 34px;
+    letter-spacing: -0.035em;
+  }
+  .card .note {
+    margin-top: 10px;
+    font-size: 17px;
+    line-height: 24px;
+    letter-spacing: -0.01em;
+  }
+  .more-link:focus-visible,
+  button:focus-visible,
+  li:has(:focus-visible) {
+    outline: 3px solid var(--sky);
+    outline-offset: 4px;
+  }
+  .card:focus { outline: none; } /* clipped, so the list item draws the ring */
+
+  @media (max-width: 1279px) {
+    #privacy { padding-top: 48px; }
+    h2 { font-size: 76px; }
+    .card { padding: 32px; }
+    .card .title { font-size: 24px; line-height: 28px; }
+    .card .note { font-size: 16px; line-height: 22px; }
+    .rail { height: 500px; }
+  }
+  @media (max-width: 1023px) {
+    #privacy { --per-view: 2; --edge: 32px; }
+    .rail { height: 560px; }
+    .card .title { font-size: 26px; line-height: 30px; }
+  }
+  @media (max-width: 767px) {
+    #privacy { --per-view: 1; --gap: 16px; --fan: 12px; padding-bottom: 72px; }
+    .heading-area { height: 480px; }
+    .heading { transform: none; }
+    h2 { font-size: 54px; }
+    .more-link { margin-top: 32px; font-size: 18px; }
+    .toolbar { height: 120px; }
+    .label { height: 48px; margin-top: 4px; padding: 0 20px 0 16px; }
+    h3 { font-size: 20px; }
+    .rail { height: 500px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .heading { animation-duration: 0.01s; }
+    .toolbar, ul, li, .more-link svg, .card .art * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

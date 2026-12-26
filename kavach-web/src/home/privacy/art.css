@@ -1,0 +1,80 @@
+/* The privacy drawings. Used by the homepage carousel and the dashboard banners (.kv-stage). */
+@keyframes privacy-press {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.84); }
+}
+@keyframes privacy-face {
+  0%, 12%, 16%, 30%, 100% { transform: scaleY(1); opacity: 1; }
+  14% { transform: scaleY(0.1); }
+  34%, 84% { transform: scaleY(0.1); opacity: 0; }
+  90% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes privacy-check {
+  0%, 33% { stroke-dashoffset: 1.2; }
+  43%, 80% { stroke-dashoffset: 0; }
+  87%, 100% { stroke-dashoffset: -1.2; }
+}
+
+@scope (.privacy-root, .kv-stage) {
+  :scope {
+    --coral: #ff9f8a;
+    --coral-deep: #f98872;
+    --butter: #ffe07a;
+    --butter-deep: #f0a92e;
+  }
+  /* Artwork: a resting pose, and a second pose on hover, focus or (touch) when in view. */
+  .art {
+    position: absolute;
+    inset: auto 0 0;
+    display: block;
+    width: 100%;
+    height: 400px;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .art g { transition: transform 0.6s var(--ease), opacity 0.3s; }
+
+  .art .door { transition: transform 0.9s cubic-bezier(0.5, -0.2, 0.2, 1); }
+  .resident { transform: translateY(120px); }
+  .resident-face { transform-box: fill-box; transform-origin: center; }
+  .resident-check { stroke-dasharray: 1 2; stroke-dashoffset: 1.2; }
+  .card:is(:hover, :focus-visible, .play) .door { transform: translateX(262px) rotate(82deg); }
+  .card:is(:hover, :focus-visible, .play) .resident {
+    transform: none;
+    transition: transform 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 0.4s;
+  }
+  .card:is(:hover, :focus-visible, .play) .resident-face { animation: privacy-face 4.4s 0.8s infinite; }
+  .card:is(:hover, :focus-visible, .play) .resident-check { animation: privacy-check 4.4s 0.8s infinite; }
+
+  .key-tip, .key-bow { transform-origin: 208px 0; }
+  .key-tip path, .key-bow path:first-child { stroke: var(--paper); stroke-width: 1.5px; } /* closes the seam at rest */
+  .key-burst { opacity: 0; transform: scale(0.6); transform-origin: 206px -20px; }
+  .key-shield { transition: opacity 0.3s; }
+  .pointer { transform: translate(296px, 254px); }
+  .card:is(:hover, :focus-visible, .play) .pointer { transform: translate(266px, 206px); }
+  .card:is(:hover, :focus-visible, .play) .pointer-press { animation: privacy-press 0.26s 0.3s ease-in-out; }
+  .card:is(:hover, :focus-visible, .play) .key-tip { transform: translate(30px, -6px) rotate(15deg); }
+  .card:is(:hover, :focus-visible, .play) .key-bow { transform: translate(-14px, 6px) rotate(-6deg); }
+  .card:is(:hover, :focus-visible, .play) :is(.key-tip, .key-bow) {
+    transition: transform 0.55s cubic-bezier(0.2, 1.7, 0.4, 1) 0.42s;
+  }
+  .card:is(:hover, :focus-visible, .play) .key-burst { opacity: 1; transform: none; transition-delay: 0.42s; }
+  .card:is(:hover, :focus-visible, .play) .key-shield { opacity: 0.18; transition-delay: 0.5s; }
+
+  .fob text { font: 500 50px var(--mono); letter-spacing: -0.03em; }
+  .fob-live { transform: rotate(-13.5deg); }
+  .fob-test { transform: rotate(13.5deg); }
+  .card:is(:hover, :focus-visible, .play) .fob { transition: transform 1s cubic-bezier(0.3, 2.1, 0.45, 1); }
+  .card:is(:hover, :focus-visible, .play) .fob-live { transform: rotate(-17.5deg); }
+  .card:is(:hover, :focus-visible, .play) .fob-test { transform: rotate(19deg); transition-delay: 0.06s; }
+
+  .receipt-row { font: 500 24px var(--mono); letter-spacing: -0.03em; }
+  .reel text { font: 600 184px var(--font); letter-spacing: -0.05em; }
+  .art .reel { transition: transform 1.1s cubic-bezier(0.3, 0, 0.15, 1); }
+  .card:is(:hover, :focus-visible, .play) .paper-feed { transform: translateY(-20px); }
+  .card:is(:hover, :focus-visible, .play) .reel { transform: translateY(-570px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .art * { animation: none !important; transition: none !important; }
+  }
+}

@@ -1,0 +1,28 @@
+@scope (.legal-root) {
+  * { box-sizing: border-box; }
+  :scope { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+  .notice {
+    display: flex;
+    justify-content: center;
+    padding: 128px 48px;
+    text-align: center;
+  }
+  .copy {
+    max-width: 960px;
+    font-size: 20px;
+    line-height: 30px;
+    letter-spacing: -0.01em;
+    color: color-mix(in srgb, var(--ink) 78%, var(--sky));
+  }
+  p { margin: 0; text-wrap: balance; }
+  p + p { margin-top: 28px; }
+
+  @media (max-width: 1279px) {
+    .notice { padding-top: 96px; }
+  }
+  @media (max-width: 767px) {
+    .notice { padding: 80px 24px; }
+    .copy { font-size: 17px; line-height: 26px; }
+  }
+}

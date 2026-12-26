@@ -1,0 +1,142 @@
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+@scope (.hero-root) {
+  * { box-sizing: border-box; }
+
+  /* The stage sits centred in the viewport under the header (120px, 80px on phones). */
+  .hero {
+    display: flex;
+    align-items: center;
+    min-height: calc(100svh - 144px);
+    padding: 0 48px 76px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .stage {
+    /* Ribbon palette. Each "back" is the dark side a ribbon shows behind the headline. */
+    --green: #1f58c4;
+    --green-back: #132f63;
+    --leaf: #1c4a9c;
+    --butter: #ffd46b;
+    --butter-back: #57440f;
+    --coral: #ff7d5c;
+    --coral-back: #6b2a1c;
+    --paper-back: #39424f;
+    --slate: #2b333a;
+    --grey: #87939a;
+    --grey-deep: #66727a;
+    --sky-soft: #6fa3e8;
+    --pine: #0d2a57;
+    --pine-soft: #214d8f;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1632 / 885;
+    overflow: hidden;
+    border-radius: 24px;
+    transform: translateZ(0);
+  }
+  .ribbons {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--night);
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    color: var(--paper);
+  }
+  .content > * { animation: hero-rise 0.9s var(--ease) both; }
+  .content > :nth-child(2) { animation-delay: 0.08s; }
+  .content > :nth-child(3) { animation-delay: 0.16s; }
+  p {
+    margin: 0 0 clamp(12px, 1.4vw, 24px);
+    font-size: clamp(20px, 1.67vw, 28px);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(60px, 5.83vw, 96px);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.045em;
+  }
+  h1 span { display: block; }
+
+  .actions {
+    display: flex;
+    gap: 12px;
+    margin-top: clamp(32px, 3.2vw, 52px);
+  }
+  .pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: clamp(64px, 5.83vw, 88px);
+    padding: 0 36px;
+    border: 0;
+    border-radius: 96px;
+    font: 500 20px/25px var(--font);
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.4s var(--ease), background-color 0.4s var(--ease);
+  }
+  .pill svg {
+    flex: none;
+    transition: transform 0.4s var(--ease);
+  }
+  .primary { background: var(--sky); color: var(--night); }
+  .quiet { background: var(--night-raised); color: var(--paper); }
+  .pill:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
+  .pill:active { transform: scale(0.97); }
+  @media (hover: hover) {
+    .pill:hover { transform: scale(0.985); }
+    .pill:active { transform: scale(0.97); }
+    .primary:hover { background: var(--paper); }
+    .primary:hover svg { transform: rotate(-12deg) scale(1.15); }
+    .quiet:hover { background: var(--slate); }
+  }
+
+  @media (min-height: 800px) {
+    .stage { max-height: calc(100svh - 96px); }
+  }
+  @media (max-width: 1279px) {
+    .hero { padding-inline: 32px; }
+  }
+  @media (max-width: 1023px) {
+    .stage { aspect-ratio: 335 / 523; }
+    p { margin-bottom: 16px; font-size: 24px; }
+    h1 { font-size: 64px; }
+    .actions { margin-top: 36px; }
+    .pill { min-height: 72px; padding-inline: 32px; }
+  }
+  @media (max-width: 767px) {
+    .hero { min-height: calc(100svh - 4px); padding-inline: 20px; }
+    p { margin-bottom: 12px; font-size: 16px; }
+    h1 { font-size: 9.8vw; }
+    .actions { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 28px; }
+    .pill { min-height: 60px; padding-inline: 28px; font-size: 17px; line-height: 22px; }
+    .quiet { min-height: 52px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .content > * { animation: none; }
+    .pill, .pill svg { transition: none; }
+  }
+}

@@ -1,0 +1,50 @@
+message	URGENT! Your eSewa account will be blocked. Share your OTP now at esewa-reward.xyz	100	SCAM	ACCOUNT_THREAT:25,BRAND_IMPERSONATION:40,OTP_REQUEST:35,PRIZE_BAIT:25,RISKY_TLD:15,SENDER_MISMATCH:15,SUSPICIOUS_KEYWORDS:20,URGENCY:15
+message	Dear customer, your statement is ready in the mobile app. Never share your OTP with anyone. - Nabil Bank	35	SUSPICIOUS	OTP_REQUEST:35
+message	You won eSewa reward! Share OTP at esewa-reward.xyz	100	SCAM	BRAND_IMPERSONATION:40,OTP_REQUEST:35,PRIZE_BAIT:25,RISKY_TLD:15,SENDER_MISMATCH:15,SUSPICIOUS_KEYWORDS:20
+message	Instant loan approved, pay the deposit fee now	45	SUSPICIOUS	FEE_REQUEST:25,LOAN_SCAM:20
+message	Pay a small processing fee to get your parcel	25	NO_RED_FLAGS	FEE_REQUEST:25
+message	Part time job! Earn Rs 5000 daily, message us on Telegram. Registration fee Rs 500	20	NO_RED_FLAGS	JOB_SCAM:20
+message	earn rs 5 daily income online job	20	NO_RED_FLAGS	JOB_SCAM:20
+message	Hajur ko khata band huncha, OTP pathau turuntai	50	SUSPICIOUS	OTP_REQUEST:35,URGENCY:15
+message	eSewaको KYC अपडेट esewa-kyc.top	48	SUSPICIOUS	BRAND_IMPERSONATION:40,RISKY_TLD:15,SENDER_MISMATCH:15
+message	तपाईंको खाता बन्द हुँदैछ। ओटीपी पठाउनुहोस्।	0	NO_RED_FLAGS	
+message	Hey, are we still meeting at Thamel at 5?	0	NO_RED_FLAGS	
+message	Your order from Daraz has been shipped. Track it in the app.	0	NO_RED_FLAGS	
+message	See khalti.com and https://esewa.com.np/pay today	0	NO_RED_FLAGS	
+message	You are a winner of the lottery, last chance, send your pin immediately. Claim: http://nabil-bonus.top/gift?x=1.	100	SCAM	BRAND_IMPERSONATION:40,OTP_REQUEST:35,PRIZE_BAIT:25,RISKY_TLD:15,SENDER_MISMATCH:15,SUSPICIOUS_KEYWORDS:28,URGENCY:15
+message	Wallet suspended	25	NO_RED_FLAGS	ACCOUNT_THREAT:25
+message	Meet at bit.ly/abc, or nepse.live	48	SUSPICIOUS	BRAND_IMPERSONATION:40,RISKY_TLD:15,SENDER_MISMATCH:15
+message	The PIN is safe	0	NO_RED_FLAGS	
+message	puraskar prize gift card cashback within 24 hours	40	SUSPICIOUS	PRIZE_BAIT:25,URGENCY:15
+message		0	NO_RED_FLAGS	
+link	https://esewa.com.np/login	0	NO_RED_FLAGS	
+link	https://esewa-reward.xyz/claim?otp=1	85	SCAM	BRAND_IMPERSONATION:40,RISKY_TLD:15,SUSPICIOUS_KEYWORDS:30
+link	https://xn--eswa-43d.com/login	30	NO_RED_FLAGS	LOOKALIKE_CHARS:30
+link	https://khalti-bonus.top/claim	83	SCAM	BRAND_IMPERSONATION:40,RISKY_TLD:15,SUSPICIOUS_KEYWORDS:28
+link	http://203.0.113.9/verify	63	SUSPICIOUS	IP_URL:35,SUSPICIOUS_KEYWORDS:20
+link	https://bit.ly/abc	18	NO_RED_FLAGS	URL_SHORTENER:18
+link	https://esevva.com	40	SUSPICIOUS	BRAND_IMPERSONATION:40
+link	https://khaltii.com	40	SUSPICIOUS	BRAND_IMPERSONATION:40
+link	https://a.b.c.d.example.com	12	NO_RED_FLAGS	MANY_SUBDOMAINS:12
+link	https://github.com/nodejs/node	0	NO_RED_FLAGS	
+link	https://www.wikipedia.org	0	NO_RED_FLAGS	
+link	https://ku.edu.np/admissions	0	NO_RED_FLAGS	
+link	https://ekantipur.com/news/2026	0	NO_RED_FLAGS	
+link	https://kathmandupost.com/national	0	NO_RED_FLAGS	
+link	https://user@evil.site/gift	65	SUSPICIOUS	AT_TRICK:30,RISKY_TLD:15,SUSPICIOUS_KEYWORDS:20
+link	HTTPS://ESEWA.COM.NP	0	NO_RED_FLAGS	
+link	https://news.google.com	40	SUSPICIOUS	BRAND_IMPERSONATION:40
+link	https://mail.yahoo.com	40	SUSPICIOUS	BRAND_IMPERSONATION:40
+link	https://apple.com	0	NO_RED_FLAGS	
+link	https://meroshare.cdsc.com.np/#/login	0	NO_RED_FLAGS	
+link	https://imepay-gift.online	75	SCAM	BRAND_IMPERSONATION:40,RISKY_TLD:15,SUSPICIOUS_KEYWORDS:20
+link	https://facebook.com/kavach	0	NO_RED_FLAGS	
+link	https://example.com/?utm_source=reward&x=2	0	NO_RED_FLAGS	
+link	youtube.com	0	NO_RED_FLAGS	
+link	https://setopati.com	0	NO_RED_FLAGS	
+link	https://hamrobazaar.com	0	NO_RED_FLAGS	
+link	https://onlinekhabar.com/login	0	NO_RED_FLAGS	
+qr	00020101021126250007fonepay011098000000015204581453035245802NP5914HIMALAYAN JAVA6009KATHMANDU6304ED47	0	NO_RED_FLAGS	
+qr	00020101021226250007fonepay01109841000000520400005303524540450005802NP5910R SHRESTHA6009KATHMANDU6304DEC5	35	SUSPICIOUS	PERSONAL_ACCOUNT:25,PREFILLED_AMOUNT:10
+qr	00020101021126250007fonepay011098000000015204541153035245802NP5904SCAM6009KATHMANDU63049C7E	45	SUSPICIOUS	BAD_CHECKSUM:45
+qr	00020101021226250007fonepay011098000000025204541153035245405250.55802NP5909MOMO GHAR6009KATHMANDU6304C57D	10	NO_RED_FLAGS	PREFILLED_AMOUNT:10

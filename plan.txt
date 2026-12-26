@@ -1,0 +1,82 @@
+SURAKSHA — Complete Idea + Rust Tech Plan
+“Shanka lagyo? Check gara.”
+Nepal's real-time scam shield: a draggable Android bubble that lives over your messages, calls, and payments, and stops you before you click, pay, or share an OTP.
+
+The idea in full
+Scams in Nepal — fake eSewa/Khalti rewards, IPO links, foreign job offers, lottery, parcel fees, replaced shop QR codes — don't hack the phone. They panic the person into acting while a stranger guides them. Suraksha interrupts that moment.
+
+It checks messages, links, screenshots, and QR codes in real time, explains the verdict in Nepali, Roman Nepali, and English, shows exactly what to do next, lets family approve before payment through Family Pause, gives rescue steps if you already clicked or paid, and turns every report into a scam graph that warns the next victim. Core loop: Check → Understand → Pause → Protect others.
+
+The honest Rust truth
+You cannot build the whole Android system layer in pure Rust. Overlay bubbles, Notification Listener, Call Screening, Usage Access, and CameraX are Android/Kotlin APIs. The winning architecture is:
+
+Rust brain + Kotlin body
+
+Rust: risk engine, QR payload parser, URL/domain analysis, scam-pattern matching, hashing/redaction, backend API, scam graph logic. Fast, safe, shared between phone and server.
+Kotlin: bubble overlay, system services, permissions, camera, Jetpack Compose UI. Thin layer only — it collects events and displays verdicts, Rust decides.
+Bridge them with UniFFI or JNI through cargo-ndk, compiling Rust to .so libraries for arm64-v8a and x86_64 emulator. Do not use Tauri/Dioxus for this; you need native Android services, and fighting a webview wrapper will eat your hackathon.
+
+How everything happens
+
+Notification arrives → Kotlin NotificationListenerService captures app name, title, text, timestamp → sends event to Rust engine → Rust extracts links/numbers, matches scam patterns, checks cached reported identifiers → returns score + red flags → bubble turns yellow/red → tap opens verdict screen with highlighted flags and Nepali explanation.
+QR scan → CameraX + ML Kit decodes QR on-device → raw payload goes to Rust EMV/QR parser → extracts receiver name/account, amount, personal vs merchant → checks local reported-hash cache first, then backend reputation API if online → mismatch or reported receiver = red warning before payment.
+Scam Triangle → Call Screening/call state says unknown caller active (+25), OTP notification arrives during call (+35), Usage Access sees wallet app in foreground (+30) → Rust state machine crosses threshold → full-screen pause overlay with voice warning, “Call family,” “Check QR,” “Continue anyway.” Events decay after a few minutes to avoid false alarms.
+Family Pause → verdict is packaged into a share card → sent via WhatsApp share intent → family replies stop/go. No custom chat system needed.
+Report → phone/wallet/domain/QR identifiers are hashed on-device, raw message is redacted → sent to Rust backend → stored in Postgres → graph links identifiers that appear together → trending scams and reputation scores update for everyone.
+Repo structure
+
+suraksha-core/ — Rust library: risk engine, QR parser, URL analyzer, redaction, hashing. No Android code. Unit-testable.
+suraksha-android/ — Kotlin app: bubble, services, Compose UI, UniFFI bindings to core.
+suraksha-server/ — Rust Axum API: reputation lookup, reports, trending, official directory, rules updates.
+suraksha-web/ — simple dashboard: trending scams, scam graph, admin/moderation.
+Rust crates
+Core: serde, url, idna, publicsuffix, aho-corasick for fast pattern matching, regex, sha2/hmac, uuid, time, thiserror.
+Server: axum, tokio, tower, sqlx, redis, reqwest, tracing, validator.
+Bridge: uniffi, cargo-ndk.
+QR image decoding and OCR stay native with ML Kit; Rust parses the decoded payload and extracted text. Don't waste hours on Rust OCR.
+
+Database — yes, you need two
+
+On-device SQLite through Room in Kotlin, or rusqlite if you want it in Rust. Stores recent risk events, cached verdicts, reported-identifier hashes, official directory, rules version, offline report queue, and user settings. This makes the bubble instant and functional without internet.
+Server Postgres for the shared brain: reports, identifiers, identifier links for the graph, reputation scores, trending scams, official directory, moderation status. Postgres is enough for the graph using join tables and recursive queries. You do not need Neo4j.
+Core tables: identifiers (type, HMAC hash, reputation score, report count, first/last seen), reports (category, redacted summary, district optional, status), report_identifiers (links report to phone/wallet/domain/QR), identifier_links (graph edges with weight), official_directory (brand, official domains, numbers, app links), rules_versions.
+
+Never store raw OTPs, PINs, full account numbers, or unredacted messages. Hash identifiers with HMAC plus a server-side pepper so a leaked database doesn't expose everyone's phone numbers.
+
+Caching — yes, and it's what makes it feel real-time
+
+In-memory cache in Rust core: last verdicts and risk events, so repeated checks are instant.
+On-device SQLite cache: reported hashes, official directory, and rules, refreshed periodically with version checks. Ship a compact Bloom filter of known scam identifier hashes so the phone can flag known scammers fully offline, then confirm online.
+Redis on the server: reputation lookups, trending scams, rate limits. QR/message checks must answer in under a second; Redis keeps hot identifiers in memory instead of hitting Postgres every time.
+HTTP caching: official directory and rules bundle with ETag/version, so phones only download when something changed.
+TTL rules: reputation cache minutes, directory hours, verdict cache short. Cache “unknown” results briefly too, so attackers can't hammer your API.
+Hackathon simplification: SQLite on phone + Postgres on server + in-memory cache in Axum. Add Redis only if it's already easy for your team. Production: Postgres + Redis + CDN for rules/directory.
+
+API endpoints
+
+POST /v1/check/message, POST /v1/check/url, POST /v1/check/qr — but prefer on-device checking first, server only for reputation.
+GET /v1/reputation/{type}/{hash}
+POST /v1/reports
+GET /v1/trending, GET /v1/directory, GET /v1/rules?version=
+Protect with device token, rate limiting, request size limits, and report moderation so attackers can't poison the graph by mass-reporting innocent shops. Reputation needs multiple independent reports before it turns red.
+Offline-first behavior
+No internet still works: local rules, cached hashes, Bloom filter, QR parsing, Scam Triangle, and Nepali explanations all run on-device. Reports queue in SQLite and sync through WorkManager when connectivity returns. This is a strong judge point for rural Nepal.
+
+Security and privacy
+Permission onboarding in Nepali, one screen per permission: what, why, what never happens. On-device analysis first, redaction before upload, TLS everywhere, encrypted local storage, signed rules updates, toggles for every protection. No Accessibility Service and no call recording in the MVP. Present those, plus VPN domain blocking and OEM preinstall, as roadmap with partners.
+
+Build order
+
+Rust core: message/link risk scoring + QR parser, with unit tests on 50 scam/genuine examples
+Kotlin bubble overlay with green/yellow/red states
+Notification listener → Rust engine → bubble alert
+Camera QR scan → receiver verdict
+Verdict UI in Nepali/English + Family Pause share card
+Scam Triangle pause overlay
+Axum + Postgres reports/reputation/trending
+Polish demo, backup video, pre-granted permissions on a real phone
+Deployment
+One small VPS or cloud instance running the Axum binary behind Caddy for automatic HTTPS, Postgres, Redis if used, daily backups, structured logs with tracing. Android APK built with Gradle + cargo-ndk. Web dashboard can be static files served by Axum.
+
+Your pitch line
+“Suraksha lives at the system layer of Android, powered by a Rust risk engine shared between phone and server. It checks in real time, works offline, explains in your language, and every report protects the next Nepali family.”

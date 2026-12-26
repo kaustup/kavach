@@ -1,0 +1,165 @@
+/* Shared shell for the homepage sections in src/home. */
+
+:where(.section-root) :where(svg) {
+  display: inline;
+  vertical-align: baseline;
+}
+
+:where(.section-root) {
+  font-family: var(--font);
+  color: var(--ink);
+  line-height: normal;
+  color-scheme: light;
+}
+.section-root {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Header menus overlap the hero. */
+.nav-root {
+  z-index: 10;
+}
+/* Fixed overlays live inside an isolated section, so lift that section while one is open. */
+.section-root:has(.modal-backdrop, .overlay) {
+  z-index: 20;
+}
+
+/* Page canvas behind the sections . */
+html:has(.kv-home, .kv-app) {
+  --page: #f1f4f9;
+  --ink: #0b0d12;          /* text, primary buttons */
+  --night: #0b0d12;        /* dark theme page */
+  --night-raised: #171b22; /* panels on dark */
+  --paper: #fcfdff;        /* white cards and pills */
+  --soft: #dce5f1;         /* quiet pills, hover fills */
+  --mist: #e8eef6;         /* inset fields on paper */
+  --sky: #a3ccff;         /* brand accent */
+  --sky-deep: #3b82f6;    /* accent marks on light; not for text */
+  --muted: #55606e;        /* secondary text on light */
+  --muted-dark: #9aa6b5;   /* secondary text on dark */
+  --font: 'Geist', 'Noto Sans Devanagari', -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--page);
+  color-scheme: light;
+  transition: background-color 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html:has(.kv-home[data-theme='dark']) {
+  --page: var(--night);
+}
+html:has(.kv-home[data-theme='sky']) {
+  --page: var(--sky);
+}
+html:has(.kv-home, .kv-app) body {
+  background: transparent;
+}
+html:has(.kv-home, .kv-app)::-webkit-scrollbar-track {
+  background: var(--page);
+}
+html:has(.kv-home, .kv-app)::-webkit-scrollbar-thumb {
+  background: #b7c2d0;
+}
+
+
+.kv-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 22px/1 var(--font);
+  letter-spacing: -0.03em;
+}
+
+/* The guard. Colours come from --guard-body and --guard-face. */
+.kv-guard {
+  --guard-body: var(--sky);
+  --guard-face: var(--ink);
+  display: inline-block;
+  width: 0.98em;
+  height: 0.98em;
+  vertical-align: -0.16em;
+}
+[data-theme='sky'] .kv-guard {
+  --guard-body: var(--paper);
+}
+.kv-guard svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.kv-guard__body {
+  transform-origin: 50px 92px;
+}
+.kv-guard__box {
+  fill: var(--guard-body);
+  stroke: var(--guard-body);
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+.kv-guard__face {
+  fill: var(--guard-face);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kv-guard-face 4.8s infinite;
+}
+.kv-guard__check {
+  fill: none;
+  stroke: var(--guard-face);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+  animation: kv-guard-check 4.8s infinite;
+}
+.kv-guard--tick .kv-guard__body {
+  animation: kv-guard-pop 4.8s infinite;
+}
+.kv-guard--hop .kv-guard__body {
+  animation: kv-guard-hop 2.4s infinite;
+}
+.kv-guard--hop .kv-guard__check,
+.kv-guard--wink .kv-guard__check {
+  animation: none;
+}
+.kv-guard--hop .kv-guard__face,
+.kv-guard--wink .kv-guard__face {
+  animation: kv-guard-blink 4.2s infinite;
+}
+.kv-guard--wink .kv-guard__body {
+  animation: kv-guard-tilt 4.2s var(--ease) infinite;
+}
+@keyframes kv-guard-face {
+  0%, 18%, 22%, 44% { transform: scaleY(1); opacity: 1; }
+  20% { transform: scaleY(0.1); }
+  48%, 88% { transform: scaleY(0.1); opacity: 0; }
+  93%, 100% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes kv-guard-check {
+  0%, 48% { stroke-dashoffset: 1.2; }
+  56%, 85% { stroke-dashoffset: 0; }
+  90%, 100% { stroke-dashoffset: -1.2; }
+}
+@keyframes kv-guard-pop {
+  0%, 47%, 66%, 100% { transform: scale(1); }
+  52% { transform: scale(1.08, 0.86); }
+  58% { transform: scale(0.95, 1.1); }
+}
+@keyframes kv-guard-hop {
+  0%, 12%, 58%, 100% { transform: translateY(0) scale(1); }
+  18% { transform: translateY(0) scale(1.1, 0.84); }
+  34% { transform: translateY(-20px) scale(0.95, 1.06) rotate(6deg); }
+  48% { transform: translateY(0) scale(1.1, 0.86); }
+}
+@keyframes kv-guard-blink {
+  0%, 30%, 34%, 72%, 76%, 100% { transform: scaleY(1); }
+  32%, 74% { transform: scaleY(0.1); }
+}
+@keyframes kv-guard-tilt {
+  0%, 40%, 80%, 100% { transform: rotate(0); }
+  50%, 70% { transform: rotate(-10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kv-guard * { animation: none !important; }
+}

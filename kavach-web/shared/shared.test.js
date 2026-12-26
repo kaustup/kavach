@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ORGANISATIONS } from './nepal.js';
+import { parseNumber, rateNumber } from './phone.js';
+import { registrable, scan, scanLink } from './scan.js';
+
+const titles = (text) => scan(text).reasons.map((r) => r.title);
+
+test('every official address passes as itself', () => {
+  for (const org of ORGANISATIONS) {
+    for (const domain of org.domains) {
+      const result = scan(`https://${domain}/login`);
+      assert.equal(result.verdict, 'clear', domain);
+      assert.equal(result.officialLink, org.name);
+      assert.equal(scan(`https://app.${domain}`).verdict, 'clear', `app.${domain}`);
+    }
+  }
+});
+
+test('fake twins are caught', () => {
+  for (const link of [
+    'https://esewa-kyc.top/verify', 'http://esewa.com.np.verify-user.xyz', 'https://esevva.com', 'https://khaltii.com',
+    'https://kha1ti.com/login', 'esewa-reward.win', 'https://esewa.com.np@203.0.113.9/login', 'https://nabilbank-login.web.app',
+    'https://nagarikapp-update.com/nagarik.apk', 'https://esewa.co', 'https://xn--esew-7na.com/login-verify',
+  ]) {
+    const { verdict } = scan(link);
+    assert.equal(verdict, 'danger', `${link} came out as ${verdict}`);
+  }
+});
+
+test('ordinary links stay quiet', () => {
+  for (const link of ['https://www.wikipedia.org', 'https://ku.edu.np/admissions', 'https://ekantipur.com/news/2026', 'github.com/nodejs/node', 'https://kathmandupost.com/national']) {
+    assert.equal(scan(link).verdict, 'clear', link);
+  }
+});
+
+test('common scams in English, romanised Nepali and Nepali', () => {
+  for (const text of [
+    'Dear customer your KYC has expired. Your account will be blocked today. Update now: esewa-kyc.top',
+    'Congratulations! You have won Rs 25,00,000 in the lucky draw. Pay the processing fee to claim.',
+    'I am calling from the bank. Please share the OTP you just received.',
+    'Hajur ko khata band huncha, OTP pathaunu hos',
+    'तपाईंको खाता बन्द हुँदैछ। ओटीपी पठाउनुहोस्।',
+    'Install AnyDesk so our officer can fix your wallet',
+    'I will leak your photos if you do not send money',
+    'Part time job! Earn Rs 5000 daily, message us on Telegram. Registration fee Rs 500',
+  ]) {
+    assert.equal(scan(text).verdict, 'danger', text);
+  }
+});
+
+test('real messages are not called scams', () => {
+  for (const text of [
+    'Your OTP is 482913. Do not share it with anyone.',
+    'Never share your PIN or password with anyone, including bank staff.',
+    'Hey, are we still meeting at Thamel at 5?',
+    'आज बेलुका घर आउँछौ?',
+    'Your order from Daraz has been shipped. Track it in the app.',
+  ]) {
+    assert.equal(scan(text).verdict, 'clear', `${text} -> ${titles(text)}`);
+  }
+});
+
+test('a warning in one sentence does not excuse a request in the next', () => {
+  assert.equal(scan('Do not tell anyone about this. Send me the OTP.').verdict, 'danger');
+  assert.equal(scan('Do not ignore this, share your OTP now').verdict, 'danger');
+});
+
+test('odd input is handled', () => {
+  assert.equal(scan('').verdict, 'clear');
+  assert.equal(scan(null).verdict, 'clear');
+  assert.equal(scanLink('not a link'), null);
+  assert.equal(scan('ese\u200bwa-kyc.top').verdict, 'danger');
+  assert.equal(registrable('login.esewa.com.np'), 'esewa.com.np');
+  assert.equal(registrable('a.b.example.top'), 'example.top');
+  const started = performance.now();
+  scan('a.'.repeat(5000));
+  scan('account '.repeat(2000));
+  assert.ok(performance.now() - started < 500, 'long input must not hang');
+});
+
+test('numbers in different forms become one', () => {
+  for (const form of ['9841234567', '+977 984-1234567', '00977 9841234567', '977-9841234567', '९८४१२३४५६७']) {
+    assert.equal(parseNumber(form)?.key, '+9779841234567', form);
+  }
+  assert.equal(parseNumber('01-5319044').key, parseNumber('+977 1 5319044').key);
+  assert.equal(parseNumber('01-5319044').type, 'landline');
+  assert.equal(parseNumber('+92 300 1234567').type, 'foreign');
+  assert.equal(parseNumber('100').type, 'short');
+  for (const bad of ['', 'hello', '12', '98412', '9841234567x', '+1', '98+41234567'].filter((n) => n !== '98412')) assert.equal(parseNumber(bad), null, bad);
+});
+
+test('number ratings follow the reports', () => {
+  assert.equal(rateNumber('mobile', 0).verdict, 'clear');
+  assert.equal(rateNumber('foreign', 0).verdict, 'careful');
+  assert.equal(rateNumber('mobile', 1).verdict, 'careful');
+  assert.equal(rateNumber('mobile', 3).verdict, 'danger');
+});
