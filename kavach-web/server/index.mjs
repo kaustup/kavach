@@ -1,8 +1,11 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { pipeline } from 'node:stream';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PROJECT } from '../shared/reports.js';
 import { createApi } from './api.mjs';
+import { confirmedList } from './confirmed.mjs';
 import { Store } from './store.mjs';
 
 /* One process serves the site and its API. `npm run dev` adds Vite's live reload; `npm start` serves dist/. */
@@ -10,14 +13,15 @@ import { Store } from './store.mjs';
 const root = resolve(fileURLToPath(import.meta.url), '../..');
 const dev = process.argv.includes('--dev');
 const tunnel = process.argv.includes('--tunnel'); // `npm run share`: visitors arrive through a Cloudflare tunnel
+const proxy = process.argv.includes('--proxy'); // Behind nginx, which must set X-Real-IP itself
 const port = Number(process.env.PORT || 5180);
 const host = process.env.HOST || '127.0.0.1';
 const dist = join(root, 'dist');
 
 const store = new Store(resolve(root, process.env.DATA_FILE || 'data/kavach.json'));
-const api = createApi(store, { secureCookies: tunnel || process.env.SECURE_COOKIES === '1', tunnel });
+const api = createApi(store, { confirmed: confirmedList(), secureCookies: tunnel || proxy || process.env.SECURE_COOKIES === '1', ipHeader: tunnel ? 'cf-connecting-ip' : proxy ? 'x-real-ip' : null });
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.apk': 'application/vnd.android.package-archive' };
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -30,7 +34,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com',
   "img-src 'self' data:",
-  "connect-src 'self' https://api.pwnedpasswords.com",
+  `connect-src 'self' https://api.pwnedpasswords.com ${PROJECT.url}`,
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -57,7 +61,7 @@ function serveStatic(req, res) {
     'Content-Security-Policy': CSP,
   });
   if (req.method === 'HEAD') return res.end();
-  createReadStream(file).pipe(res);
+  pipeline(createReadStream(file), res, () => {}); // Closes the file when the visitor leaves early.
 }
 
 const server = createServer();
@@ -73,6 +77,12 @@ if (dev) {
 
 server.on('request', async (req, res) => {
   for (const [name, value] of Object.entries(HEADERS)) res.setHeader(name, value);
-  if (!(await api(req, res))) site(req, res);
+  try {
+    if (!(await api(req, res))) site(req, res);
+  } catch (error) {
+    console.error('[kavach]', error);
+    if (res.headersSent) res.destroy();
+    else res.writeHead(500).end();
+  }
 });
 server.listen(port, host, () => console.log(`Kavach is running at http://localhost:${port}`));

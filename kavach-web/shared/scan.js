@@ -1,4 +1,5 @@
 import { ORGANISATIONS } from './nepal.js';
+import { linkSubject } from './reports.js';
 
 /* The scam checker. Plain rules, no network and no AI, so every verdict can be explained and the
    same code runs in the browser and on the server. It looks for warning signs. Finding none
@@ -7,6 +8,7 @@ import { ORGANISATIONS } from './nepal.js';
 export const MAX_LENGTH = 4000;
 export const DANGER_AT = 50;
 export const CAREFUL_AT = 20;
+const REPORTED = 30;
 
 const SECOND_LEVEL = new Set(['com', 'org', 'net', 'gov', 'edu', 'mil', 'co', 'ac', 'info', 'name', 'coop']);
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'cutt.ly', 'rb.gy', 'ow.ly', 'shorturl.at', 'tiny.cc', 'rebrand.ly', 't.ly', 's.id']);
@@ -166,9 +168,12 @@ export const verdictFor = (score) => (score >= DANGER_AT ? 'danger' : score >= C
 export function scan(input) {
   const text = String(input ?? '').normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/g, '').trim().slice(0, MAX_LENGTH);
   const links = [];
+  const subjects = [];
   for (const match of text.match(LINK) ?? []) {
     const link = scanLink(match);
     if (link && !links.some((seen) => seen.url === link.url)) links.push(link);
+    const subject = link && linkSubject(match);
+    if (subject && subjects.length < 5 && !subjects.some((seen) => seen.value === subject.value)) subjects.push(subject);
   }
   const prose = text.replace(LINK, ' ');
   const kind = links.length === 1 && !prose.trim() ? 'link' : 'message';
@@ -198,5 +203,16 @@ export function scan(input) {
     advice: ADVICE[verdict],
     links: links.map(({ url, host, official }) => ({ url, host, official })),
     officialLink,
+    subjects,
   };
+}
+
+/** Adds what other people reported. Reports alone only ever say "be careful". Calling it a scam also takes
+    the rules above, because reports can be false. */
+export function withPeople(result, people) {
+  if (!people) return result;
+  const score = Math.min(100, result.score + REPORTED);
+  const verdict = verdictFor(score);
+  const reason = { points: REPORTED, title: people === 1 ? '1 person reported this' : `${people} people reported this`, detail: 'Other people using Kavach say it is a scam. Nobody has checked their reports.' };
+  return { ...result, score, verdict, headline: HEADLINES[verdict], reasons: [reason, ...result.reasons], advice: ADVICE[verdict], officialLink: null };
 }

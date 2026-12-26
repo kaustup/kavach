@@ -150,20 +150,41 @@ object Scanner {
     fun isWarning(sentence: String) = WARNING_OFF.containsMatchIn(sentence)
 
     private val CODE_WORD = rx("""(?<![A-Za-z])(?:otp|code|pin|password)(?![A-Za-z])|ओटीपी|कोड|पासवर्ड""")
-    private val CODE_DIGITS = Regex("(?<![0-9०-९])[0-9०-९]{4,8}(?![0-9०-९])")
+    private val STRONG_WORD = rx("""(?<![A-Za-z])(?:otp|verification|security code|login code)(?![A-Za-z])|ओटीपी""")
+    /** Codes that are not secret: shops, streets and countries. A postal code in Nepal has five digits. */
+    private val OTHER_CODE = rx("""(?<![A-Za-z])(?:(?:promo|coupon|discount|voucher|offer|postal|post|zip|area|country|bar|qr|swift|product) ?code|pin ?code(?=[^0-9०-९]{0,20}[0-9०-९]{5}(?![0-9०-९])))(?![A-Za-z])""")
+    private val CODE_DIGITS = Regex("(?<![0-9०-९A-Za-z])(?<![0-9०-९][- ])(?:[0-9०-९]{4,8}|[0-9०-९]{3}[- ][0-9०-९]{3})(?![0-9०-९A-Za-z]|[- ][0-9०-९])")
+    private val MONEY_BEFORE = rx("""(?:rs|npr|रु)\.? ?$""")
 
-    /** The message brings a secret code, such as "Your OTP is 482913". */
-    fun isCode(text: String) = CODE_WORD.containsMatchIn(text) && CODE_DIGITS.containsMatchIn(text)
-
-    private val SECRET = rx("""\b(?:otp|m-?pin|pin|cvv|passcode|password|verification code|security code|(?:6|six)[- ]?digit(?:s|ko)? code)\b|\bcode\b(?=[a-z ]{0,20}\b(?:pathau|pathai|dinu|bhannu))|ओटीपी|पासवर्ड|पिन नम्बर|कोड""")
-    private val ASK = rx("""\b(?:send|share|give|tell|provide|forward|reply|enter|confirm|submit|bhannu[a-z]*|dinu[a-z]*|pathau[a-z]*|pathaidinu[a-z]*|pathaideu[a-z]*)\b|पठाउ|पठाइदे|दिनुहोस|दिनुस|भन्नुहोस|भन्नुस""")
-
-    private class Rule(val points: Int, val title: T, val detail: T, val excusable: Boolean = false, vararg val patterns: Regex) {
-        fun matches(sentence: String) = patterns.all { it.containsMatchIn(sentence) } && !(excusable && WARNING_OFF.containsMatchIn(sentence))
+    /** The message brings a secret code, such as "Your OTP is 482913" or "Your WhatsApp code: 123-456". */
+    fun isCode(text: String): Boolean {
+        val plain = OTHER_CODE.replace(text, " ")
+        val words = CODE_WORD.findAll(plain).map { it.range }.toList()
+        val strong = STRONG_WORD.containsMatchIn(plain)
+        return words.isNotEmpty() && CODE_DIGITS.findAll(plain).any { digits ->
+            val year = Regex("(?:19|20)[0-9]{2}").matches(digits.value) && !strong
+            val money = MONEY_BEFORE.containsMatchIn(plain.take(digits.range.first).takeLast(6))
+            !year && !money && words.any { digits.range.first - it.last <= 60 && it.first - digits.range.last <= 60 }
+        }
     }
 
+    private fun asksForCode(sentence: String) = PASS_ON.containsMatchIn(sentence) || (TYPE_IN.containsMatchIn(sentence) && !bringsCode(sentence))
+
+    /** "Use OTP 482913 to confirm your payment" hands over a code. Only asking to pass one on is a scam. */
+    fun bringsCode(sentence: String) = CODE_DIGITS.containsMatchIn(sentence) && !PASS_ON.containsMatchIn(sentence)
+
+    private val SECRET = rx("""\b(?:otp|m-?pin|pin|cvv|passcode|password|verification code|security code|(?:6|six)[- ]?digit(?:s|ko)? code)\b|\bcode\b(?=[a-z ]{0,20}\b(?:pathau|pathai|dinu|bhannu))|ओटीपी|पासवर्ड|पिन नम्बर|कोड""")
+    private val PASS_ON = rx("""\b(?:send|share|give|tell|provide|forward|reply|bhannu[a-z]*|dinu[a-z]*|pathau[a-z]*|pathaidinu[a-z]*|pathaideu[a-z]*)\b|पठाउ|पठाइदे|दिनुहोस|दिनुस|भन्नुहोस|भन्नुस""")
+    private val TYPE_IN = rx("""\b(?:enter|confirm|submit)\b""")
+
+    private class Rule(val points: Int, val title: T, val detail: T, val excusable: Boolean = false, vararg val patterns: Regex) {
+        fun matches(sentence: String) = patterns.all { it.containsMatchIn(sentence) } && !(excusable && WARNING_OFF.containsMatchIn(sentence)) && (this !== ASKS_FOR_CODE || asksForCode(sentence))
+    }
+
+    private val ASKS_FOR_CODE = Rule(60, T("Asks for a secret code", "गोप्य कोड मागेको छ"), T("No bank, wallet or police officer needs your OTP, PIN or password. Whoever has it can empty your account.", "कुनै पनि बैंक, वालेट वा प्रहरीलाई तपाईंको OTP, PIN वा पासवर्ड चाहिँदैन। जसले पाउँछ, उसले खाता खाली गर्न सक्छ।"), true, SECRET)
+
     private val RULES = listOf(
-        Rule(60, T("Asks for a secret code", "गोप्य कोड मागेको छ"), T("No bank, wallet or police officer needs your OTP, PIN or password. Whoever has it can empty your account.", "कुनै पनि बैंक, वालेट वा प्रहरीलाई तपाईंको OTP, PIN वा पासवर्ड चाहिँदैन। जसले पाउँछ, उसले खाता खाली गर्न सक्छ।"), true, SECRET, ASK),
+        ASKS_FOR_CODE,
         Rule(50, T("Says you must scan or enter a PIN to get money", "पैसा पाउन स्क्यान गर्न वा PIN हाल्न भन्छ"), T("Receiving money never needs your PIN. Scanning and entering it sends money out.", "पैसा पाउन PIN कहिल्यै चाहिँदैन। स्क्यान गरेर PIN हाल्दा पैसा जान्छ।"), true, rx("""\b(?:scan|enter|type)\b|स्क्यान|हाल्नु"""), rx("""\b(?:m-?pin|pin)\b|पिन|\bqr\b"""), rx("""\b(?:receive|get|claim|refund|cashback)\b|पाउन|प्राप्त गर्न""")),
         Rule(50, T("Wants control of your device", "तपाईंको फोन नियन्त्रण गर्न खोज्छ"), T("Screen-sharing apps let a stranger use your phone and read your codes.", "स्क्रिन सेयर गर्ने एपले अपरिचितलाई तपाईंको फोन चलाउन र कोड पढ्न दिन्छ।"), true, rx("""\b(any ?desk|team ?viewer|quick ?support|rust ?desk|screen ?shar[a-z]*|remote (?:access|control))\b""")),
         Rule(50, T("Threatens you", "तपाईंलाई धम्की दिएको छ"), T("Police do not settle cases over the phone or for a transfer. Threats are there to stop you thinking.", "प्रहरीले फोनबाट वा पैसा लिएर मुद्दा मिलाउँदैन। सोच्न नदिन धम्की दिइन्छ।"), false, rx("""\b(arrest(?:ed)? (?:warrant|you)|digital arrest|warrant (?:against|in) you[a-z]*|leak (?:your|the) (?:photo|video|pic)[a-z]*|(?:your|ur) (?:private|nude) (?:photo|video|pic)[a-z]*|legal action against you)\b|पक्राउ पुर्जी|भाइरल (?:गरिदिन्छु|गर्दिन्छु|बनाइदिन्छु)""")),

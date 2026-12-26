@@ -14,12 +14,12 @@ import com.example.data.KavachDatabase
 import com.example.data.Outcome
 import com.example.data.PhoneNumber
 import com.example.data.Report
-import com.example.data.Scanner
 import com.example.data.Sent
 import com.example.data.SettingsStore
 import com.example.data.Shared
 import com.example.data.Subject
 import com.example.data.T
+import com.example.data.forHistory
 import com.example.data.judge
 import com.example.guard.BubbleService
 import com.example.guard.Finding
@@ -29,6 +29,7 @@ import com.example.guard.WalletWatch
 import com.example.guard.readPicture
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -55,6 +56,9 @@ class KavachModel(app: Application) : AndroidViewModel(app) {
         private set
     var reading by mutableStateOf(false)
         private set
+    /** The database has answered, so the home page is complete. */
+    var ready by mutableStateOf(false)
+        private set
 
     /** A page to open, set by things that happen outside the screens. */
     var target by mutableStateOf<String?>(null)
@@ -63,6 +67,10 @@ class KavachModel(app: Application) : AndroidViewModel(app) {
 
     /** Set to "qr" or "picture" to start that as soon as the check page is open. */
     var begin by mutableStateOf<String?>(null)
+
+    init {
+        viewModelScope.launch { runCatching { dao.checks().first() }; ready = true }
+    }
 
     /** Reads the state of the phone again. Settings can change while Kavach is in the background. */
     fun refresh() {
@@ -78,7 +86,7 @@ class KavachModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val outcome = judge(context, text)
             checked = Checked(text.trim(), outcome)
-            if (save && settings.now.keepHistory) dao.add(Check(text = text.trim().take(Scanner.MAX_LENGTH), verdict = outcome.verdict))
+            if (save && settings.now.keepHistory) dao.add(Check(text = forHistory(text), verdict = outcome.verdict))
             target = "result"
         }
     }

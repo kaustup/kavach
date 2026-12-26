@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MAX_LENGTH } from '../../shared/scan.js';
 import { ScanArt } from '../home/features/art.jsx';
 import { ago } from '../lib.js';
+import Warn from '../Warn.jsx';
 import { Banner, ConfirmButton, Icon, useAction, Verdict, VERDICT_NAMES } from './ui.jsx';
 
 export default function Scan({ user, data, patch, call, draft, setDraft }) {
@@ -55,6 +56,7 @@ export default function Scan({ user, data, patch, call, draft, setDraft }) {
               )}
               <h3>What to do</h3>
               <ul className="dots">{result.advice.map((line) => <li key={line}>{line}</li>)}</ul>
+              <Warn key={result.subjects.map((s) => s.value).join()} subjects={result.subjects} />
             </>
           ) : <p className="big">The verdict and the reasons for it show up here.</p>}
         </section>

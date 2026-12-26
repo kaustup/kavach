@@ -30,8 +30,8 @@ android {
     applicationId = "com.aistudio.kavach.npk72x"
     minSdk = 26
     targetSdk = 37
-    versionCode = 3
-    versionName = "2.1"
+    versionCode = 7
+    versionName = "2.5"
 
     buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
     buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
@@ -92,7 +92,7 @@ android {
       isIncludeAndroidResources = true
       all {
         it.maxHeapSize = "2g"
-        it.maxParallelForks = 2
+        it.maxParallelForks = 4
         it.timeout = Duration.ofMinutes(4) // A stuck test should fail, not hang the build.
       }
     }

@@ -11,7 +11,7 @@ const SIGNS = [
 const CARDS = [
   { tone: 'paper', Art: FamilyArt, title: 'Ask family first', text: 'Send the result to someone you trust. Wait for their “stop” or “go” before you pay.' },
   { tone: 'butter', Art: QrArt, title: 'Payment QR check', text: 'Scan a payment QR to see who gets the money, and how much if the code sets an amount, before you pay.' },
-  { tone: 'sky', Art: PanelArt, title: 'Floating guard', text: 'Tap it in any app and a panel slides out. Run a quick check, or pick Calm, Balanced or Strict.' },
+  { tone: 'sky', Art: PanelArt, title: 'Floating guard', text: 'Tap it in any app for three big buttons. It checks your newest message and can read the answer aloud.' },
 ];
 
 /** The scam call stop: the signs light up one by one, and the second one brings the cover down. */

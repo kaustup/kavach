@@ -8,12 +8,18 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,27 +29,32 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.KavachModel
-import com.example.data.Shared
 import com.example.data.HABITS
+import com.example.data.Mode
 import com.example.data.PhoneNumber
+import com.example.data.Shared
 import com.example.data.T
 import com.example.data.Verdict
 import com.example.data.ne
 import com.example.guard.CallBlocking
 import com.example.guard.LeakCheck
 import com.example.guard.MessageGuard
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun Protect(model: KavachModel, open: (String) -> Unit) {
@@ -95,13 +106,18 @@ fun Protect(model: KavachModel, open: (String) -> Unit) {
                     Glyph.DEVICE, t("Notice wallet apps too", "वालेट एप पनि हेर्ने"), t("Sees which app is open, only during and just after a stranger's call.", "अपरिचितको कलको बेला र लगत्तै मात्र कुन एप खुला छ हेर्छ।"),
                     { if (!context.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))) model.notice = NOT_ON_THIS_PHONE }, model.wallets,
                 )
-                Gap(8.dp)
-                Field(settings.family, { typed -> model.settings.update { it.copy(family = typed.filter { c -> c.isDigit() || c == '+' }.take(16)) } }, t("Family number to call", "परिवारको फोन नम्बर"), hint = "98XXXXXXXX", keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone))
             }
         }
+        Panel(padding = 18.dp) {
+            Text(t("Family number", "परिवारको नम्बर"), style = Type.head)
+            Text(t("The person to ask when something feels wrong. Kavach puts them one tap away.", "शंका लाग्दा सोध्ने मान्छे। कवचले एक थिचाइमै फोन गर्न दिन्छ।"), style = Type.small, color = LocalTone.current.quiet)
+            Gap(12.dp)
+            Field(settings.family, { typed -> model.settings.update { it.copy(family = typed.filter { c -> c.isDigit() || c == '+' }.take(16)) } }, t("Family number to call", "परिवारको फोन नम्बर"), hint = "98XXXXXXXX", showLabel = false, keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        }
+        if (guards.on > 0) Panel(padding = 18.dp) { Modes(settings) { mode -> model.settings.update(mode::put) } }
         Panel(if (guards.bubble) Sky else CardTone, padding = 16.dp) {
             ActionRow(
-                Glyph.BUBBLE, t("Floating guard", "तैरिने रक्षक"), t("Sits on top of other apps. Tap it for the panel, drag it down to remove it.", "अरू एपमाथि बस्छ। प्यानलका लागि थिच्नुहोस्, हटाउन तल तान्नुहोस्।"),
+                Glyph.BUBBLE, t("Floating guard", "तैरिने रक्षक"), t("Sits on top of other apps. Tap it for three big buttons, drag it down to remove it.", "अरू एपमाथि बस्छ। तीन ठूला बटनका लागि थिच्नुहोस्, हटाउन तल तान्नुहोस्।"),
                 {
                     if (guards.bubble) model.setBubble(false)
                     else if (Settings.canDrawOverlays(context)) model.setBubble(true)
@@ -137,6 +153,27 @@ fun Protect(model: KavachModel, open: (String) -> Unit) {
     }
 }
 
+/** How strict the guard is, in three steps. */
+@Composable
+private fun Modes(settings: com.example.data.Settings, onMode: (Mode) -> Unit) {
+    val lang = LocalLang.current
+    val tone = LocalTone.current
+    val current = Mode.of(settings)
+    Text(t("How strict?", "कति कडा?"), style = Type.head)
+    Gap(12.dp)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(tone.well).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Mode.entries.forEach { mode ->
+            val chosen = mode == current
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (chosen) tone.button else Color.Transparent).selectable(chosen, role = Role.RadioButton) { onMode(mode) }.padding(vertical = 15.dp, horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) { BasicText(mode.label[lang], style = Type.strong.copy(color = if (chosen) tone.onButton else tone.text), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(9.sp, 16.sp, .5.sp)) }
+        }
+    }
+    Gap(10.dp)
+    Text(current?.detail?.get(lang) ?: t("Your own mix of switches.", "तपाईंको आफ्नै छनोट।"), style = Type.small, color = tone.quiet)
+}
+
 /** Says plainly what the permission allows before the phone asks for it. */
 @Composable
 fun MessagesSetup(model: KavachModel, back: () -> Unit) {
@@ -167,7 +204,7 @@ fun MessagesSetup(model: KavachModel, back: () -> Unit) {
         Panel {
             Fact(t("What it reads", "के पढ्छ"), t("New notifications from SMS, WhatsApp, Messenger, Viber, Telegram, Instagram and email.", "SMS, WhatsApp, Messenger, Viber, Telegram, Instagram र इमेलका नयाँ सूचना।"))
             Fact(t("Where it goes", "कहाँ जान्छ"), t("Nowhere. The check runs on this phone.", "कतै जाँदैन। जाँच यही फोनमा हुन्छ।"))
-            Fact(t("What it keeps", "के राख्छ"), t("Only messages that look like scams, in your history. You can turn that off.", "ठगी जस्ता सन्देश मात्र, तपाईंको इतिहासमा। त्यो बन्द गर्न सकिन्छ।"))
+            Fact(t("What it keeps", "के राख्छ"), t("Messages that look like scams, in your history. You can turn that off. The newest message is remembered for up to an hour, so you can ask about it, and is not saved unless you do.", "ठगी जस्ता सन्देश, तपाईंको इतिहासमा। त्यो बन्द गर्न सकिन्छ। सोध्न मिलोस् भनेर सबैभन्दा नयाँ सन्देश बढीमा एक घण्टा सम्झन्छ, तपाईंले नजाँचे कतै राख्दैन।"))
         }
         if (!on) {
             Pill(t("Turn it on", "चालु गर्नुहोस्"), {

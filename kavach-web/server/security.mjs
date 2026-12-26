@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
@@ -16,6 +17,19 @@ export async function verifyPassword(password, saltHex, hashHex) {
   const expected = Buffer.from(hashHex, 'hex');
   const actual = await derive(password, Buffer.from(saltHex, 'hex'), expected.length);
   return timingSafeEqual(actual, expected);
+}
+
+/** The address to count tries by. One person can hold a whole IPv6 /64, so only that part is used. */
+export function addressKey(ip) {
+  const address = String(ip).split('%')[0].toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address);
+  if (mapped) return mapped[1];
+  if (!isIPv6(address)) return address.slice(0, 64);
+  const [head, tail] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
 /** Allows `max` tries per key in each window. */

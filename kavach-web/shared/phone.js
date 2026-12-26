@@ -42,8 +42,9 @@ export function parseNumber(input) {
 }
 
 /** Turns a number and its report count into something a person can act on. */
-export function rateNumber(type, reports) {
+export function rateNumber(type, reports, people = 0) {
   if (reports >= 3) return { verdict: 'danger', headline: 'Several people reported this number', detail: 'Do not answer or call back. Reports come from Kavach users and are not checked by the police.' };
+  if (people > 0) return { verdict: 'careful', headline: 'People reported this number', detail: `${people === 1 ? 'One person' : `${people} people`} on Kavach reported it from the app or this site. Let it ring out unless you know who it is. Nobody has checked their reports.` };
   if (reports > 0) return { verdict: 'careful', headline: reports === 1 ? 'One person reported this number' : `${reports} people reported this number`, detail: 'Let it ring out unless you know who it is. Reports come from Kavach users and are not verified.' };
   if (type === 'foreign') return { verdict: 'careful', headline: 'This is a foreign number', detail: 'Nobody has reported it here. If you do not know anyone there, do not call back: some missed calls are bait for expensive calls.' };
   return { verdict: 'clear', headline: 'No reports yet', detail: 'Nobody on Kavach has reported this number. New scam numbers appear daily, so still keep your codes to yourself.' };

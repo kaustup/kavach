@@ -40,16 +40,17 @@ import com.example.data.Lang
 import com.example.data.Settings
 import com.example.data.SettingsStore
 import com.example.data.Verdict
-import com.example.data.Mode
 import com.example.data.Scanner
 import com.example.data.Shared
 import com.example.data.Subject
 import com.example.guard.Guards
 import com.example.guard.Moment
+import com.example.guard.Newest
 import com.example.guard.ScamTriangle
 import com.example.ui.PauseScreen
 import com.example.ui.GuardPanel
 import com.example.ui.KavachTheme
+import com.example.ui.PanelResult
 import com.example.ui.PanelState
 import com.example.guard.BubbleService
 import com.example.guard.MessageGuard
@@ -75,10 +76,10 @@ private const val PHONE = "w411dp-h891dp-xhdpi"
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = PHONE)
-class AppTest {
+abstract class AppBase {
     @get:Rule val compose = createEmptyComposeRule()
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    protected val context: Context = ApplicationProvider.getApplicationContext()
+    protected lateinit var scenario: ActivityScenario<MainActivity>
 
     @Before fun fresh() {
         listOf(KavachDatabase::class.java, SettingsStore::class.java).forEach { type ->
@@ -87,22 +88,23 @@ class AppTest {
         Shared.address = ""
         Shared::class.java.getDeclaredField("list").apply { isAccessible = true }.set(Shared, null)
         File(context.filesDir, "shared-scams.json").delete()
+        SettingsStore.get(context).update { it.copy(lang = Lang.EN) }
         // Robolectric keeps some of the phone's state from one test to the next.
         runBlocking(Dispatchers.IO) { KavachDatabase.get(context).clearAllTables() }
         android.provider.Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", "")
         shadowOf(context.getSystemService(RoleManager::class.java)).apply { if (RoleManager.ROLE_CALL_SCREENING in heldRoles()) removeHeldRole(RoleManager.ROLE_CALL_SCREENING) }
     }
 
-    private fun heldRoles() = context.getSystemService(RoleManager::class.java).let { roles -> listOf(RoleManager.ROLE_CALL_SCREENING).filter(roles::isRoleHeld) }
+    protected fun heldRoles() = context.getSystemService(RoleManager::class.java).let { roles -> listOf(RoleManager.ROLE_CALL_SCREENING).filter(roles::isRoleHeld) }
 
-    private fun start(settings: Settings = Settings(onboarded = true), intent: Intent = Intent(context, MainActivity::class.java)) {
+    protected fun start(settings: Settings = Settings(onboarded = true), intent: Intent = Intent(context, MainActivity::class.java)) {
         SettingsStore.get(context).update { settings }
         scenario = ActivityScenario.launch(intent)
     }
 
-    private fun model(use: (KavachModel) -> Unit) = scenario.onActivity { use(ViewModelProvider(it)[KavachModel::class.java]) }
+    protected fun model(use: (KavachModel) -> Unit) = scenario.onActivity { use(ViewModelProvider(it)[KavachModel::class.java]) }
 
-    private fun picture(name: String) {
+    protected fun picture(name: String) {
         compose.waitForIdle()
         scenario.onActivity { activity ->
             val view = activity.window.decorView
@@ -112,12 +114,73 @@ class AppTest {
         }
     }
 
-    private fun save(bitmap: Bitmap, name: String) =
+    protected fun save(bitmap: Bitmap, name: String) =
         File("build/screens").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-    private fun waitFor(text: String) = compose.waitUntil(8000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+    protected fun waitFor(text: String) = compose.waitUntil(8000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    protected fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
+    protected fun panel(name: String, lang: Lang, guards: Guards, left: Boolean = true, checked: String? = null, family: Boolean = true) {
+        start(Settings(onboarded = true))
+        scenario.onActivity { activity ->
+            activity.setContent {
+                KavachTheme(lang, dark = true) {
+                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A6FA8), Color(0xFFE8B7C8), Color(0xFF8CC6E8))))) {
+                        val state = PanelState(guards, family, checked?.let { PanelResult(it, Scanner.scan(it), "Viber") })
+                        GuardPanel(state, remember { MutableTransitionState(false).apply { targetState = true } }, left, {}, {}, {}, {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        picture(name)
+    }
+
+    protected fun stop(name: String, lang: Lang, moment: Moment) {
+        start()
+        scenario.onActivity { it.setContent { KavachTheme(lang, dark = false) { PauseScreen(moment, {}, {}, {}, {}) } } }
+        picture(name)
+    }
+
+    protected fun turnEverythingOn() {
+        android.provider.Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", MessageGuard.component(context).flattenToString())
+        shadowOf(context.getSystemService(RoleManager::class.java)).apply {
+            addAvailableRole(RoleManager.ROLE_CALL_SCREENING)
+            addHeldRole(RoleManager.ROLE_CALL_SCREENING)
+        }
+    }
+
+    protected fun tour(lang: Lang, tag: String) {
+        val dao = KavachDatabase.get(context).dao()
+        runBlocking {
+            listOf(Verdict.CLEAR, Verdict.DANGER, Verdict.CLEAR, Verdict.CAREFUL, Verdict.CLEAR, Verdict.DANGER).forEachIndexed { i, verdict ->
+                dao.add(Check(text = listOf("https://esewa.com.np", "Your account will be blocked today: esewa-kyc.top", "+977 9841234567")[i % 3], verdict = verdict, source = if (verdict == Verdict.DANGER) "Viber" else "", time = 1_790_000_000_000 + i))
+            }
+        }
+        start(Settings(onboarded = true, lang = lang))
+        compose.waitForIdle()
+        picture("$tag-home")
+        listOf("check", "protect", "help", "messages", "phone", "password", "blocked", "report", "quiz", "settings").forEach { page ->
+            model { it.target = page }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1000)
+            picture("$tag-$page")
+        }
+        listOf("Dear customer, your eSewa account will be blocked today. Verify: http://esewa-kyc.top/login", "https://bit.ly/3xYz", "https://esewa.com.np/login").forEachIndexed { i, text ->
+            val message = if (lang == Lang.NE && i == 0) "प्रिय ग्राहक, तपाईंको खाता बन्द हुँदैछ। ओटीपी पठाउनुहोस्: http://esewa-kyc.top/login" else text
+            model { it.check(message) }
+            compose.waitUntil(8000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1500)
+            picture("$tag-result-$i")
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = PHONE)
+class AppTest : AppBase() {
     @Test fun firstStart() {
         start(Settings())
         picture("welcome-1")
@@ -138,6 +201,16 @@ class AppTest {
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor("History")
         assertEquals(Verdict.DANGER, runBlocking { KavachDatabase.get(context).dao().checks().first() }.single().verdict)
+    }
+
+    @Test fun aSecretCodeIsNeverWrittenDown() {
+        start()
+        model { it.check("Your OTP is 482913. Do not share it with anyone.") }
+        waitFor("No warning signs found")
+        runBlocking { MessageGuard.caught(context, "You won Rs 5000. Your OTP is 482913, send it to 9841234567 now", "Viber") }
+        val kept = runBlocking { KavachDatabase.get(context).dao().checks().first() }.map { it.text }
+        assertEquals(2, kept.size)
+        assertTrue(kept.toString(), kept.none { "482913" in it } && kept.any { "9841234567" in it })
     }
 
     @Test fun historyOffKeepsNothing() {
@@ -199,6 +272,141 @@ class AppTest {
         assertEquals(4, SettingsStore.get(context).now.bestQuiz)
     }
 
+    private fun bubbleOf(service: BubbleService) = BubbleService::class.java.getDeclaredField("bubble").apply { isAccessible = true }.get(service) as View
+    private fun colourOf(bubble: View) = bubble.javaClass.getDeclaredMethod("getVerdict").apply { isAccessible = true }.invoke(bubble) as Verdict
+    private fun idle() = shadowOf(android.os.Looper.getMainLooper()).idle()
+    private fun bubbleService(): BubbleService {
+        ShadowSettings.setCanDrawOverlays(true)
+        SettingsStore.get(context).update { it.copy(bubble = true) }
+        context.getSharedPreferences("bubble", Context.MODE_PRIVATE).edit().clear().commit()
+        return Robolectric.buildService(BubbleService::class.java).create().get()
+    }
+
+    @Test fun theBubbleHasThreeColours() {
+        val service = bubbleService()
+        val view = bubbleOf(service)
+        listOf(Verdict.CLEAR, Verdict.CAREFUL, Verdict.DANGER).forEach { verdict ->
+            if (verdict != Verdict.CLEAR) BubbleService.alarm(Newest("x", "Viber", verdict = verdict))
+            idle()
+            assertEquals(verdict, colourOf(view))
+            val bitmap = Bitmap.createBitmap(360, 360, Bitmap.Config.ARGB_8888)
+            view.layout(0, 0, 360, 360)
+            view.draw(Canvas(bitmap))
+            save(bitmap, "bubble-${verdict.name.lowercase()}")
+        }
+        BubbleService.alarm(Newest("x", "Viber", verdict = Verdict.CAREFUL))
+        idle()
+        assertEquals("A scam stays until it is looked at", Verdict.DANGER, colourOf(view))
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(61))
+        assertEquals("Also after a minute", Verdict.DANGER, colourOf(view))
+        service.onDestroy()
+    }
+
+    @Test fun theBubbleRemembersItsPlaceAndStaysAwayFromTheBottom() {
+        var service = bubbleService()
+        fun place() = bubbleOf(service).layoutParams as android.view.WindowManager.LayoutParams
+        fun touch(action: Int, x: Float, y: Float) = android.view.MotionEvent.obtain(0, 0, action, x, y, 0).let { bubbleOf(service).dispatchTouchEvent(it) }
+        val height = context.resources.displayMetrics.heightPixels
+        fun settle() = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
+        touch(android.view.MotionEvent.ACTION_DOWN, 700f, 600f)
+        touch(android.view.MotionEvent.ACTION_MOVE, 60f, height * .8f)
+        touch(android.view.MotionEvent.ACTION_UP, 60f, height * .8f)
+        settle()
+        assertEquals("Docks at the left edge", 0, place().x)
+        assertTrue("Not over call or pay buttons: ${place().y} of $height", place().y + place().height <= height * .6f)
+        val kept = place().x to place().y
+        service.onDestroy()
+        service = Robolectric.buildService(BubbleService::class.java).create().get()
+        assertEquals(kept.first, place().x)
+        assertTrue(kotlin.math.abs(kept.second - place().y) <= 1)
+        service.onDestroy()
+    }
+
+    @Test fun holdingTheBubbleHidesItForAnHour() {
+        val service = bubbleService()
+        val view = bubbleOf(service)
+        view.performLongClick()
+        val menu = BubbleService::class.java.getDeclaredField("menu").apply { isAccessible = true }.get(service) as android.widget.LinearLayout
+        assertEquals(listOf("Hide for 1 hour", "Open Kavach"), (0 until menu.childCount).map { (menu.getChildAt(it) as android.widget.TextView).text.toString() })
+        menu.getChildAt(0).performClick()
+        assertEquals(View.GONE, view.visibility)
+        BubbleService.alarm(Newest("Send me the OTP", "Viber"))
+        idle()
+        assertEquals("Hidden means hidden", View.GONE, view.visibility)
+        val alarm = shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.single()
+        assertEquals("Does not wake the phone", android.app.AlarmManager.ELAPSED_REALTIME, alarm.type)
+        context.getSharedPreferences("bubble", Context.MODE_PRIVATE).edit().putLong("hiddenUntil", 1).commit()
+        alarm.onAlarmListener!!.onAlarm()
+        assertEquals(View.VISIBLE, view.visibility)
+        service.onDestroy()
+    }
+
+    /** The demo, five times in a row, through the same door real messages use. */
+    @Test fun theDemoWorksFiveTimes() {
+        turnEverythingOn()
+        SettingsStore.get(context).update { Settings(onboarded = true) }
+        val service = bubbleService()
+        val bubble = bubbleOf(service)
+        val guard = Robolectric.buildService(MessageGuard::class.java).create().get()
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        val seen = MessageGuard::class.java.getDeclaredField("seen").apply { isAccessible = true }.get(guard) as ArrayDeque<*>
+        var clock = 1L
+        fun sms(text: String) {
+            val at = clock++
+            val notification = NotificationCompat.Builder(context, "x").setSmallIcon(R.drawable.ic_shield).setCategory("msg").setContentText(text).setWhen(at).build()
+            guard.onNotificationPosted(android.service.notification.StatusBarNotification("com.viber.voip", "com.viber.voip", 1, null, 10_001, 0, 0, notification, android.os.Process.myUserHandle(), at))
+        }
+        fun shows(text: String) = compose.waitUntil(8000) { idle(); compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        val fake = "Congratulations! You won Rs 5000 eSewa reward. Claim within 10 minutes: http://esewa-reward.top and send your OTP"
+        val bank = "Dear customer, your account statement for Mangsir is ready. Open the bank's app or visit your branch. We never ask for your OTP or PIN."
+        try {
+            repeat(5) { round ->
+                // More than half a minute between two runs.
+                seen.forEach { it!!.javaClass.getDeclaredField("at").apply { isAccessible = true }.setLong(it, 0) }
+                sms(fake)
+                compose.waitUntil(8000) { idle(); colourOf(bubble) == Verdict.DANGER }
+                assertEquals("Run ${round + 1}: red, and nobody touched it", View.VISIBLE, bubble.visibility)
+                bubble.performClick()
+                shows("This looks like a scam")
+                compose.onNodeWithText("See why").performScrollTo().performClick()
+                assertEquals(fake, shadowOf(service).nextStartedActivity.getStringExtra(Intent.EXTRA_TEXT))
+                compose.waitUntil(8000) { idle(); bubble.visibility == View.VISIBLE }
+                assertEquals(Verdict.CLEAR, colourOf(bubble))
+
+                sms(bank)
+                idle()
+                bubble.performClick() // Slides out.
+                bubble.performClick()
+                shows("Is this a scam?")
+                compose.onNodeWithText("Is this a scam?").performClick()
+                shows("No warning signs found")
+                assertEquals(Verdict.CLEAR, colourOf(bubble))
+                compose.onNodeWithText("Close").performScrollTo().performClick()
+                compose.waitUntil(8000) { idle(); bubble.visibility == View.VISIBLE }
+
+                ScamTriangle.caller(context, "984-1234567")
+                audio.mode = android.media.AudioManager.MODE_IN_CALL
+                sms("Your OTP is 482913. Do not share it with anyone.")
+                shows("Stop. Hang up.")
+                compose.mainClock.advanceTimeBy(6000)
+                compose.onNodeWithText("Continue anyway").performScrollTo().performClick()
+                compose.waitForIdle()
+                audio.mode = android.media.AudioManager.MODE_NORMAL
+                ScamTriangle.end()
+                idle()
+
+                val qr = Scanner.scan("00020101021226280007fonepay0113DEMO-NOT-REAL52040000530352454038505802NP5913SUNITA SHARMA6007ITAHARI63047604")
+                assertEquals(35 to "SUNITA SHARMA", qr.score to qr.payment!!.name)
+                assertEquals(100 to 0, Scanner.scan(fake).score to Scanner.scan(bank).score)
+            }
+        } finally {
+            audio.mode = android.media.AudioManager.MODE_NORMAL
+            ScamTriangle.end()
+            guard.onDestroy()
+            service.onDestroy()
+        }
+    }
+
     @Test fun theBubbleShowsAndTurnsRed() {
         ShadowSettings.setCanDrawOverlays(true)
         SettingsStore.get(context).update { it.copy(bubble = true) }
@@ -209,7 +417,7 @@ class AppTest {
         canvas.drawColor(0xFFDDDDDD.toInt())
         view.layout(0, 0, 160, 160)
         view.draw(canvas)
-        BubbleService.alarm("Send me the OTP")
+        BubbleService.alarm(Newest("Send me the OTP", "Viber"))
         shadowOf(android.os.Looper.getMainLooper()).idle()
         canvas.translate(170f, 0f)
         view.draw(canvas)
@@ -217,16 +425,16 @@ class AppTest {
         view.performClick()
         compose.waitUntil(8000) { compose.onAllNodesWithText("This looks like a scam").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(View.GONE, view.visibility)
-        compose.onNodeWithText("Balanced").performClick()
-        assertTrue(SettingsStore.get(context).now.blockHidden)
-        compose.onNodeWithText("See why").performClick()
+        compose.onNodeWithText("Message in Viber").assertExists()
+        compose.onNodeWithText("See why").performScrollTo().performClick()
         assertEquals("Send me the OTP", shadowOf(service).nextStartedActivity.getStringExtra(Intent.EXTRA_TEXT))
         compose.waitUntil(8000) { view.visibility == View.VISIBLE }
         view.performClick()
+        view.performClick() // The first one slid it out of the edge.
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "https://khaltii.com"))
         compose.waitForIdle()
-        compose.onNodeWithText("Check what I copied").performClick()
-        compose.waitUntil(8000) { compose.onAllNodesWithText("Pretends to be Khalti").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Is this a scam?").performClick()
+        compose.waitUntil(8000) { compose.onAllNodesWithText("What you copied").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("https://khaltii.com", runBlocking { KavachDatabase.get(context).dao().checks().first() }.single().text)
         service.onDestroy()
     }
@@ -244,28 +452,6 @@ class AppTest {
         context.getDrawable(R.mipmap.ic_launcher)!!.apply { setBounds(0, 0, 432, 432) }.draw(Canvas(bitmap))
         save(bitmap, "icon")
     }
-
-    private fun panel(name: String, lang: Lang, settings: Settings, guards: Guards, left: Boolean = true, checked: String? = null) {
-        start(Settings(onboarded = true))
-        scenario.onActivity { activity ->
-            activity.setContent {
-                KavachTheme(lang, dark = true) {
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A6FA8), Color(0xFFE8B7C8), Color(0xFF8CC6E8))))) {
-                        val state = PanelState(guards, settings, 5 to 7, 13, 2, checked?.let { it to Scanner.scan(it) })
-                        GuardPanel(state, remember { MutableTransitionState(false).apply { targetState = true } }, left, {}, {}, {}, {}, {}, {}, {})
-                    }
-                }
-            }
-        }
-        compose.waitForIdle()
-        picture(name)
-    }
-
-    @Test fun panelOff() = panel("panel-off", Lang.EN, Settings(), Guards())
-    @Test fun panelOn() = panel("panel-on", Lang.EN, Mode.STRICT.put(Settings()), Guards(messages = true, calls = true), left = false, checked = "Your eSewa account will be blocked today. Verify: esewa-kyc.top")
-    @Test fun panelNepali() = panel("panel-ne", Lang.NE, Mode.BALANCED.put(Settings()), Guards(messages = true))
-    @Test @Config(sdk = [36], qualifiers = "w891dp-h411dp-land-xhdpi") fun panelLandscape() = panel("panel-land", Lang.EN, Mode.BALANCED.put(Settings()), Guards(messages = true, calls = true))
-    @Test @Config(sdk = [36], qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f) fun panelSmall() = panel("panel-small", Lang.EN, Settings(), Guards(messages = true))
 
     @Test fun payingAPerson() {
         start()
@@ -332,15 +518,103 @@ class AppTest {
         }
     }
 
-    private fun stop(name: String, lang: Lang, moment: Moment) {
-        start()
-        scenario.onActivity { it.setContent { KavachTheme(lang, dark = false) { PauseScreen(moment, {}, {}, {}) } } }
-        picture(name)
+    @Test fun aDeclinedCallDoesNotCountAgainstTheNextOne() {
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        try {
+            audio.mode = android.media.AudioManager.MODE_RINGTONE
+            ScamTriangle.caller(context, "984-1234567")
+            Thread.sleep(1500)
+            assertEquals("984-1234567", ScamTriangle.moment.who)
+            audio.mode = android.media.AudioManager.MODE_NORMAL
+            compose.waitUntil(8000) { ScamTriangle.moment.who == null }
+            audio.mode = android.media.AudioManager.MODE_IN_CALL
+            ScamTriangle.code(context)
+            assertEquals(0, ScamTriangle.moment.score)
+            ScamTriangle.caller(context, "984-7654321")
+            assertEquals("Already talking to someone else", null, ScamTriangle.moment.who)
+        } finally {
+            audio.mode = android.media.AudioManager.MODE_NORMAL
+            ScamTriangle.end()
+        }
     }
 
-    @Test fun stopEnglish() = stop("pause-en", Lang.EN, Moment("x", code = true))
-    @Test fun stopNepali() = stop("pause-ne", Lang.NE, Moment("x", code = true, wallet = true))
-    @Test @Config(sdk = [36], qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f) fun stopSmall() = stop("pause-small", Lang.EN, Moment("x", code = true))
+    @Test fun onALockedPhoneThereIsANotificationToo() {
+        ShadowSettings.setCanDrawOverlays(true)
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val lock = shadowOf(context.getSystemService(android.app.KeyguardManager::class.java))
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        try {
+            lock.setKeyguardLocked(true)
+            ScamTriangle.caller(context, "984-1234567")
+            audio.mode = android.media.AudioManager.MODE_IN_CALL
+            ScamTriangle.code(context)
+            val notifications = shadowOf(context.getSystemService(android.app.NotificationManager::class.java))
+            compose.waitUntil(8000) { shadowOf(android.os.Looper.getMainLooper()).idle(); notifications.allNotifications.isNotEmpty() }
+            assertEquals(android.app.Notification.VISIBILITY_PUBLIC, notifications.allNotifications.single().visibility)
+        } finally {
+            lock.setKeyguardLocked(false)
+            audio.mode = android.media.AudioManager.MODE_NORMAL
+            ScamTriangle.end()
+        }
+    }
+
+    @Test fun everyHiddenCodeCounts() {
+        turnEverythingOn()
+        SettingsStore.get(context).update { Settings(onboarded = true) }
+        ShadowSettings.setCanDrawOverlays(false)
+        val guard = Robolectric.buildService(MessageGuard::class.java).create().get()
+        val hidden = android.content.res.Resources.getSystem().let { it.getString(it.getIdentifier("redacted_notification_message", "string", "android")) }
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        fun arrives(text: String, at: Long) {
+            val notification = NotificationCompat.Builder(context, "x").setSmallIcon(R.drawable.ic_shield).setCategory("msg").setContentText(text).setWhen(at).build()
+            guard.onNotificationPosted(android.service.notification.StatusBarNotification("com.viber.voip", "com.viber.voip", 1, null, 10_001, 0, 0, notification, android.os.Process.myUserHandle(), at))
+        }
+        try {
+            arrives("Are you home?", 1)
+            assertEquals("Are you home?", MessageGuard.newest(context)!!.text)
+            repeat(2) { round ->
+                ScamTriangle.end()
+                ScamTriangle.caller(context, "984-1234567")
+                audio.mode = android.media.AudioManager.MODE_IN_CALL
+                arrives(hidden, 10L + round)
+                assertEquals("Hidden code ${round + 1}", 60, ScamTriangle.moment.score)
+                audio.mode = android.media.AudioManager.MODE_NORMAL
+            }
+            assertEquals("A hidden message is not one to check", "Are you home?", MessageGuard.newest(context)!!.text)
+        } finally {
+            audio.mode = android.media.AudioManager.MODE_NORMAL
+            ScamTriangle.end()
+            guard.onDestroy()
+        }
+    }
+
+    @Test fun theSameScamSentAgainWarnsAgain() {
+        turnEverythingOn()
+        SettingsStore.get(context).update { Settings(onboarded = true) }
+        val guard = Robolectric.buildService(MessageGuard::class.java).create().get()
+        val repeat = MessageGuard::class.java.getDeclaredMethod("isRepeat", android.service.notification.StatusBarNotification::class.java, String::class.java, Boolean::class.java).apply { isAccessible = true }
+        fun arrives(at: Long): Boolean {
+            val notification = NotificationCompat.Builder(context, "x").setSmallIcon(R.drawable.ic_shield).setCategory("msg").setContentText("Send the OTP").setWhen(at).build()
+            return repeat.invoke(guard, android.service.notification.StatusBarNotification("com.viber.voip", "com.viber.voip", 1, null, 10_001, 0, 0, notification, android.os.Process.myUserHandle(), at), "Send the OTP", false) as Boolean
+        }
+        assertEquals(false, arrives(1))
+        assertEquals("The app refreshed its notification", true, arrives(1))
+        assertEquals("Refreshed with a new time", true, arrives(2))
+        // Half a minute later.
+        val seen = MessageGuard::class.java.getDeclaredField("seen").apply { isAccessible = true }.get(guard) as ArrayDeque<*>
+        seen.forEach { it!!.javaClass.getDeclaredField("at").apply { isAccessible = true }.setLong(it, System.currentTimeMillis() - 31_000) }
+        assertEquals("The same words, sent again", false, arrives(3))
+        guard.onDestroy()
+    }
+
+    @Test fun strictnessIsSetInTheApp() {
+        turnEverythingOn()
+        start()
+        model { it.target = "protect" }
+        waitFor("How strict?")
+        compose.onNodeWithText("Balanced").performScrollTo().performClick()
+        assertTrue(SettingsStore.get(context).now.blockHidden)
+    }
 
     @Test @Config(sdk = [36], qualifiers = "w411dp-h1500dp-hdpi") fun askingFamily() {
         turnEverythingOn()
@@ -369,40 +643,22 @@ class AppTest {
         compose.onNodeWithText("Report to other Kavach users").assertDoesNotExist()
     }
 
-    private fun turnEverythingOn() {
-        android.provider.Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", MessageGuard.component(context).flattenToString())
-        shadowOf(context.getSystemService(RoleManager::class.java)).apply {
-            addAvailableRole(RoleManager.ROLE_CALL_SCREENING)
-            addHeldRole(RoleManager.ROLE_CALL_SCREENING)
-        }
-    }
+}
 
-    private fun tour(lang: Lang, tag: String) {
-        val dao = KavachDatabase.get(context).dao()
-        runBlocking {
-            listOf(Verdict.CLEAR, Verdict.DANGER, Verdict.CLEAR, Verdict.CAREFUL, Verdict.CLEAR, Verdict.DANGER).forEachIndexed { i, verdict ->
-                dao.add(Check(text = listOf("https://esewa.com.np", "Your account will be blocked today: esewa-kyc.top", "+977 9841234567")[i % 3], verdict = verdict, source = if (verdict == Verdict.DANGER) "Viber" else "", time = 1_790_000_000_000 + i))
-            }
-        }
-        start(Settings(onboarded = true, lang = lang))
-        compose.waitForIdle()
-        picture("$tag-home")
-        listOf("check", "protect", "help", "messages", "phone", "password", "blocked", "report", "quiz", "settings").forEach { page ->
-            model { it.target = page }
-            compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(1000)
-            picture("$tag-$page")
-        }
-        listOf("Dear customer, your eSewa account will be blocked today. Verify: http://esewa-kyc.top/login", "https://bit.ly/3xYz", "https://esewa.com.np/login").forEachIndexed { i, text ->
-            val message = if (lang == Lang.NE && i == 0) "प्रिय ग्राहक, तपाईंको खाता बन्द हुँदैछ। ओटीपी पठाउनुहोस्: http://esewa-kyc.top/login" else text
-            model { it.check(message) }
-            compose.waitUntil(8000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
-            compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(1500)
-            picture("$tag-result-$i")
-        }
-    }
-
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = PHONE)
+class PictureTest : AppBase() {
+    @Test fun panelOff() = panel("panel-off", Lang.EN, Guards(), family = false)
+    @Test fun panelOn() = panel("panel-on", Lang.EN, Guards(messages = true, calls = true), left = false)
+    @Test fun panelAnswer() = panel("panel-answer", Lang.EN, Guards(messages = true, calls = true), left = false, checked = "Your eSewa account will be blocked today. Verify: esewa-kyc.top")
+    @Test fun panelNepali() = panel("panel-ne", Lang.NE, Guards(messages = true, calls = true))
+    @Test fun panelAnswerNepali() = panel("panel-answer-ne", Lang.NE, Guards(messages = true, calls = true), checked = "तपाईंको खाता बन्द हुँदैछ। ओटीपी पठाउनुहोस्")
+    @Test @Config(sdk = [36], qualifiers = "w891dp-h411dp-land-xhdpi") fun panelLandscape() = panel("panel-land", Lang.EN, Guards(messages = true, calls = true))
+    @Test @Config(sdk = [36], qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f) fun panelSmall() = panel("panel-small", Lang.EN, Guards(messages = true))
+    @Test fun stopEnglish() = stop("pause-en", Lang.EN, Moment("x", code = true))
+    @Test fun stopNepali() = stop("pause-ne", Lang.NE, Moment("x", code = true, wallet = true))
+    @Test @Config(sdk = [36], qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f) fun stopSmall() = stop("pause-small", Lang.EN, Moment("x", code = true))
     @Test @Config(sdk = [36], qualifiers = "w411dp-h1750dp-hdpi") fun tourEnglish() = tour(Lang.EN, "en")
     @Test @Config(sdk = [36], qualifiers = "w411dp-h1750dp-hdpi") fun tourNepali() = tour(Lang.NE, "ne")
     @Test @Config(sdk = [36], qualifiers = "w411dp-h1750dp-night-hdpi") fun tourDark() { turnEverythingOn(); tour(Lang.EN, "dark") }

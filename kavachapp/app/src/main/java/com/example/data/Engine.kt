@@ -117,7 +117,7 @@ object Engine {
         val signs = mutableListOf<Sign>()
         var score = 0
         PATTERNS.forEach { (code, weight, pattern) ->
-            if (pattern.findAll(text).any { match -> !corrected || !Scanner.isWarning(sentence(text, match.range)) }) {
+            if (pattern.findAll(text).any { match -> !corrected || sentence(text, match.range).let { !Scanner.isWarning(it) && !(code == "OTP_REQUEST" && Scanner.bringsCode(it)) } }) {
                 score += weight
                 signs += Sign(code, weight)
             }

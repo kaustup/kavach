@@ -3,39 +3,39 @@ package com.example.guard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.speech.tts.TextToSpeech
+import android.telecom.TelecomManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.example.MainActivity
-import com.example.data.Lang
 import com.example.data.SettingsStore
 import com.example.data.T
 import com.example.ui.KavachTheme
 import com.example.ui.PauseScreen
-import com.example.ui.dial
-import java.util.Locale
 
 /** Covers the screen when a stranger is on the phone and a code arrives. It shakes and speaks, because the phone may be at the ear. */
 @SuppressLint("ViewConstructor")
 class PauseWindow(private val service: Context, private val moment: Moment, onGone: () -> Unit) : OverlayWindow(service, onGone) {
     private val settings = SettingsStore.get(service)
-    private var voice: TextToSpeech? = null
+    private var voice: Voice? = null
 
     init {
         attach()
-        runCatching { service.getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(longArrayOf(0, 350, 150, 350, 150, 350), -1)) }
-        voice = runCatching { TextToSpeech(service) { status -> if (status == TextToSpeech.SUCCESS) post(::speak) } }.getOrNull()
+        shake()
+        voice = Voice(service, settings.now.lang, T("Stop. Do not tell the code to anyone. Hang up the phone.", "रोकिनुहोस्। कोड कसैलाई नभन्नुहोस्। फोन काटिदिनुहोस्।"))
     }
 
-    private fun speak() {
-        val voice = voice ?: return
-        val words = T("Stop. Do not tell the code to anyone. Hang up the phone.", "रोकिनुहोस्। कोड कसैलाई नभन्नुहोस्। फोन काटिदिनुहोस्।")
-        val nepali = settings.now.lang == Lang.NE && voice.setLanguage(Locale.forLanguageTag("ne-NP")) >= TextToSpeech.LANG_AVAILABLE
-        if (!nepali && voice.setLanguage(Locale.ENGLISH) < TextToSpeech.LANG_AVAILABLE) return
-        voice.speak(if (nepali) words.ne else words.en, TextToSpeech.QUEUE_FLUSH, null, "pause")
+    /** Sent as an alarm, because Android can drop ordinary vibration from an app in the background. */
+    private fun shake() = runCatching {
+        val vibrator = service.getSystemService(Vibrator::class.java)
+        val pattern = VibrationEffect.createWaveform(longArrayOf(0, 350, 150, 350, 150, 350), -1)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) vibrator.vibrate(pattern, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        else @Suppress("DEPRECATION") vibrator.vibrate(pattern, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
     }
 
     @Composable
@@ -44,10 +44,11 @@ class PauseWindow(private val service: Context, private val moment: Moment, onGo
         KavachTheme(now.lang, dark = false) {
             PauseScreen(
                 moment,
-                onFamily = {
-                    service.applicationContext.run { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + now.family)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                onCall = {
                     remove()
+                    showCall(service)
                 },
+                onFamily = if (now.family.isBlank()) null else ({ if (dialFrom(service, now.family)) remove() }),
                 onHelp = {
                     service.startActivity(MainActivity.open(service, "help").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     remove()
@@ -57,12 +58,18 @@ class PauseWindow(private val service: Context, private val moment: Moment, onGo
         }
     }
 
-    /** Back does nothing here: leaving takes the button, after a few seconds. */
+    /** Back does nothing here: leaving takes a button. */
     override fun back() = Unit
 
     override fun remove() {
-        voice?.shutdown()
+        voice?.stop()
         voice = null
         super.remove()
     }
+}
+
+/** Brings the phone's own call screen back, if the phone allows it. Otherwise the call is still in the notifications. */
+@SuppressLint("MissingPermission")
+fun showCall(context: Context) {
+    runCatching { context.getSystemService(TelecomManager::class.java).showInCallScreen(false) }
 }

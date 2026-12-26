@@ -23,7 +23,18 @@ To share it from your own computer, run `npm run build` and `npm run share`, the
 - `shared/` The rules. `scan.js` rates messages, `phone.js` rates numbers, `nepal.js` holds official web
   addresses and helplines, `content.js` holds the safety list and the complaint text.
 - `server/` Accounts and saved data. Everything is kept in `data/kavach.json`.
+- `shared/reports.js` The Supabase project, and what exactly is sent when somebody reports a scam. The Android app
+  must make the same codes, see `data/Shared.kt` there.
 - `src/home/` The homepage. `src/dashboard/` The pages behind the login.
+
+## Shared scam reports
+
+The website and the Android app use one Supabase project. It has to be set up once: run `supabase/shared-reports.sql`
+from the app's folder in the Supabase SQL Editor. Until then the site works and does not mention sharing. After that
+the report buttons appear by themselves within a minute.
+
+Reports go straight from the visitor's browser to Supabase, because each connection counts once. The site keeps a copy
+of the confirmed list, so it keeps working when Supabase does not. Only the publishable key is used. Never add a secret one.
 
 ## Before you put it online
 

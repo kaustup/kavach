@@ -1,6 +1,7 @@
 package com.example.guard
 
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +56,8 @@ object ScamTriangle {
     @Synchronized
     fun caller(context: Context, who: String) {
         if (!SettingsStore.get(context).now.pause) return
+        // Somebody else is on the line already, so what happens now is not about this caller.
+        if (talking(context)) return
         val app = context.applicationContext
         watching?.cancel()
         moment = Moment(who)
@@ -69,19 +73,31 @@ object ScamTriangle {
 
     /** Follows the call, and looks for a wallet until five minutes after it ended. */
     private suspend fun watch(context: Context) {
+        val me = currentCoroutineContext()[Job]
         var last = System.currentTimeMillis()
+        var quiet = 0 // How many looks in a row found no call.
+        var rang = false
+        var over = false
         val wallets = WalletWatch(context)
         while (true) {
             val now = System.currentTimeMillis()
-            if (talking(context)) {
+            val talking = talking(context)
+            quiet = if (context.getSystemService(AudioManager::class.java).mode == AudioManager.MODE_NORMAL) quiet + 1 else 0
+            if (!talking && quiet == 0) rang = true
+            // One quiet look can be the moment between ringing and talking. Two are not.
+            if (quiet >= 2) {
+                if (answered) over = true else if (rang) break
+            }
+            // A later call, to family for example, is a different one.
+            if (talking && !over) {
                 answered = true
                 last = now
             }
             if (now - last > (if (answered) AFTER_CALL else RINGING)) break
             if (answered && wallets.isOpen()) sign(context) { it.copy(wallet = true) }
-            delay(2000)
+            delay(if (answered) 2000 else 1000)
         }
-        end()
+        finish(me)
     }
 
     @Synchronized
@@ -98,15 +114,22 @@ object ScamTriangle {
     private fun show(context: Context, moment: Moment) {
         if (moment.score >= Moment.PAUSE && Settings.canDrawOverlays(context)) {
             window?.remove()
-            window = PauseWindow(context, moment) { window = null }
-            return
+            window = runCatching { PauseWindow(context, moment) { window = null } }.getOrNull()
+            // The lock screen is drawn on top of the window, so there it takes a notification as well.
+            if (window != null && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
         }
         val lang = SettingsStore.get(context).now.lang
         Alerts.show(
             context, 77, T("Stop. Are you talking to a stranger?", "रोकिनुहोस्। अपरिचितसँग कुरा गर्दै हुनुहुन्छ?")[lang],
             (if (moment.code) T("Do not read the code to anyone.", "कोड कसैलाई नभन्नुहोस्।") else T("Do not pay because a caller told you to.", "फोन गर्नेले भनेको भरमा पैसा नतिर्नुहोस्।"))[lang],
-            MainActivity.open(context, "pause"),
+            MainActivity.open(context, "pause"), onLockScreen = true,
         )
+    }
+
+    /** Ends the watch, unless a newer call has started one of its own. */
+    @Synchronized
+    private fun finish(job: Job?) {
+        if (watching === job) end()
     }
 
     @Synchronized

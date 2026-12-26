@@ -35,9 +35,9 @@ import com.example.data.ne
 import com.example.guard.Moment
 import kotlinx.coroutines.delay
 
-/** The full-screen stop: what is happening, what to do, and a few seconds before it can be waved away. */
+/** The full-screen stop: what is happening, what to do, and a few seconds before it can be waved away. [onFamily] is null without a number. */
 @Composable
-fun PauseScreen(moment: Moment, onFamily: () -> Unit, onHelp: () -> Unit, onContinue: () -> Unit) {
+fun PauseScreen(moment: Moment, onCall: () -> Unit, onFamily: (() -> Unit)?, onHelp: () -> Unit, onContinue: () -> Unit) {
     var wait by remember { mutableIntStateOf(5) }
     LaunchedEffect(Unit) { while (wait > 0) { delay(1000); wait-- } }
     Surface(Coral) {
@@ -57,7 +57,8 @@ fun PauseScreen(moment: Moment, onFamily: () -> Unit, onHelp: () -> Unit, onCont
                         Sign(Glyph.DEVICE, t("Wallet or bank app open", "वालेट वा बैंक एप खुला"), moment.wallet)
                     }
                 }
-                Pill(t("Call family", "परिवारलाई फोन गर्नुहोस्"), onFamily, Modifier.fillMaxWidth(), Glyph.PHONE)
+                Pill(t("Go to the call and hang up", "कलमा गएर फोन काट्नुहोस्"), onCall, Modifier.fillMaxWidth(), Glyph.PHONE)
+                if (onFamily != null) Pill(t("Call family", "परिवारलाई फोन गर्नुहोस्"), onFamily, Modifier.fillMaxWidth(), Glyph.PHONE, quiet = true)
                 Pill(t("I already told them the code", "मैले कोड भनिसकेँ"), onHelp, Modifier.fillMaxWidth(), Glyph.HELP, quiet = true)
                 Pill(
                     if (wait > 0) t("Continue anyway ($wait)", "जे भए पनि अघि बढ्ने (${wait.ne})") else t("Continue anyway", "जे भए पनि अघि बढ्ने"),

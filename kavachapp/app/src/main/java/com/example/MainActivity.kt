@@ -10,25 +10,42 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.example.data.T
 import com.example.guard.BubbleService
 import com.example.ui.KavachApp
+import com.example.ui.KavachTheme
+import com.example.ui.Opening
 
 class MainActivity : ComponentActivity() {
     private val model: KavachModel by viewModels()
     private var wantsCopied = false
+    private var opening by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         if (savedInstanceState == null) handle(intent)
-        setContent { KavachApp(model) }
+        // Only when it is opened from its icon. Somebody who sends a message to Kavach gets the answer at once.
+        opening = savedInstanceState == null && intent.action == Intent.ACTION_MAIN
+        setContent {
+            KavachApp(model)
+            if (opening) KavachTheme(model.settings.now.lang) {
+                Opening(first = !model.settings.now.onboarded, guards = model.guards, ready = model.ready) {
+                    opening = false
+                    showTab()
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        opening = false
         handle(intent)
         if (hasWindowFocus()) checkCopied()
     }
@@ -36,6 +53,16 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refresh()
+        if (opening) BubbleService.aside(true) else showTab()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        BubbleService.aside(false)
+    }
+
+    private fun showTab() {
+        BubbleService.aside(false)
         BubbleService.sync(this)
     }
 

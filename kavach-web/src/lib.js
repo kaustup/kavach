@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { codeOf, PROJECT } from '../shared/reports.js';
 
 /** Calls Kavach's own server. Throws an Error whose message can be shown as it is. */
 export async function api(method, path, body) {
@@ -19,6 +20,29 @@ export async function api(method, path, body) {
     throw error;
   }
   return data;
+}
+
+/**
+ * Tells everyone on Kavach about a scam. It goes straight from the visitor to Supabase, because the
+ * database counts each connection once and would otherwise see every visitor as this server.
+ */
+export async function sendReports(subjects) {
+  for (const subject of subjects) {
+    let response;
+    try {
+      response = await fetch(`${PROJECT.url}/rest/v1/rpc/kavach_report`, {
+        method: 'POST',
+        headers: { apikey: PROJECT.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_hash: await codeOf(subject), p_kind: subject.kind }),
+        referrerPolicy: 'no-referrer',
+      });
+    } catch {
+      throw new Error('Could not reach the shared reports. Check your connection and try again.');
+    }
+    const answer = await response.json().catch(() => null);
+    if (answer === 'limit') throw new Error('That is enough reports from this connection for today. Try again tomorrow.');
+    if (!response.ok || answer !== 'ok') throw new Error('The shared reports are not answering. Try again later.');
+  }
 }
 
 export function navigate(path, { replace = false } = {}) {

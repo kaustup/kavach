@@ -205,7 +205,7 @@ fun Welcome(model: KavachModel) {
                     ) {
                         if (now == 0) {
                             Text(t("Shanka lagyo? Check gara.", "शंका लाग्यो? चेक गर।"), Modifier.semantics { heading() }, style = Type.huge)
-                            Text(t("Something feels off? Kavach spots scams made for Nepal, before you tap.", "नेपालमा हुने ठगी, तपाईंले थिच्नुअघि नै कवचले चिन्छ।"), style = Type.lead, color = LocalTone.current.quiet)
+                            Text(t("Something feels off? Kavach spots the scams going around in Nepal, before you tap.", "नेपालमा हुने ठगी, तपाईंले थिच्नुअघि नै कवचले चिन्छ।"), style = Type.lead, color = LocalTone.current.quiet)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Lang.entries.forEach { lang ->
                                     Pill(if (lang == Lang.EN) "English" else "नेपाली", { model.settings.update { it.copy(lang = lang) } }, Modifier.weight(1f), quiet = settings.lang != lang, glyph = Glyph.TICK.takeIf { settings.lang == lang })

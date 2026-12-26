@@ -1,0 +1,8 @@
+/* The report box sits on the dark homepage panel and on every colour of result card, so it only uses the text colour. */
+.warn-others.warn-others { margin: 20px 0 0; font-size: 16px; line-height: 23px; color: inherit; }
+.warn-others.warn-others p { margin: 0 0 10px; color: inherit; overflow-wrap: anywhere; }
+.warn-others.warn-others b { font-weight: 600; }
+.warn-others.warn-others button { min-height: 48px; padding: 0 22px; border: 1.5px solid currentColor; border-radius: 24px; background: none; color: inherit; font: inherit; font-weight: 500; white-space: normal; cursor: pointer; }
+.warn-others.warn-others button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); }
+.warn-others.warn-others button:disabled { opacity: .5; cursor: default; }
+.warn-others.warn-others button.plain { border-color: transparent; }

@@ -3,10 +3,15 @@ package com.example.data
 /** Makes links in a warning unusable, so nobody taps them by accident. */
 fun defused(text: String) = text.replace("http", "hxxp").replace(Regex("(?<=[A-Za-z0-9])\\.(?=[A-Za-z0-9])"), "[.]")
 
+private val CODES = Regex("(?<![0-9०-९])(?:[0-9०-९]{4,8}|[0-9०-९]{3}[- ][0-9०-९]{3})(?![0-9०-९])")
+
+/** What may be written to the history: when a message brings a secret code, its digits are blanked out first. */
+fun forHistory(text: String) = text.trim().take(Scanner.MAX_LENGTH).let { if (Scanner.isCode(it)) it.replace(CODES, "****") else it }
+
 /** The message that asks family whether to go on. Secret codes are taken out before it is shared. */
 fun familyQuestion(text: String, outcome: Outcome, lang: Lang): String {
     val payment = outcome.payment
-    val what = if (payment == null) defused(text).replace(Regex("(?<![0-9०-९])[0-9०-९]{4,8}(?![0-9०-९])"), "****").take(500) else listOfNotNull(
+    val what = if (payment == null) defused(text).replace(CODES, "****").take(500) else listOfNotNull(
         payment.name?.let { T("Pays: $it", "पाउने: $it")[lang] },
         payment.amount?.let { T("Amount: Rs $it", "रकम: रु. $it")[lang] },
     ).joinToString("\n")

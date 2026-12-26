@@ -22,6 +22,7 @@ import com.example.data.Scanner
 import com.example.data.SettingsStore
 import com.example.data.Shared
 import com.example.data.T
+import com.example.data.forHistory
 import com.example.data.Verdict
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,32 +30,49 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+/** A message that came in: what it says, the name of the app it came to, and when. */
+class Newest(val text: String, val app: String, val time: Long = System.currentTimeMillis(), val verdict: Verdict = Verdict.DANGER)
+
 /**
  * Reads message notifications as they arrive and warns when one looks like a scam. Everything happens on the phone.
- * Messages that look fine are forgotten at once; only the ones it warned about are kept, and only if history is on.
+ * The newest message stays in memory for up to an hour, so the floating guard can check it when asked. Nothing is written
+ * down except the ones it warned about, and only if history is on.
  */
 class MessageGuard : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val seen = ArrayDeque<Int>()
+    private class Seen(val what: String, val sent: Long, val at: Long)
+    private val seen = ArrayDeque<Seen>()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (!SettingsStore.get(this).now.messageGuard || !isMessage(sbn)) return
         val text = textOf(sbn.notification)
         if (text.isBlank()) return
-        // Apps post the same message again and again while a chat is open.
-        val id = (sbn.packageName + text).hashCode()
-        synchronized(seen) {
-            if (id in seen) return
-            seen.addLast(id)
-            if (seen.size > 100) seen.removeFirst()
-        }
-        if (Scanner.isCode(text) || text == hidden) ScamTriangle.code(this)
+        val isHidden = text == hidden
+        if (isRepeat(sbn, text, isHidden)) return
+        if (Scanner.isCode(text) || isHidden) ScamTriangle.code(this)
+        if (isHidden) return
+        newest = Newest(text, appName(sbn.packageName))
         scope.launch {
             val verdict = Scanner.scan(text, reported = Shared.reported(this@MessageGuard)).verdict
             val careful = verdict == Verdict.CAREFUL && SettingsStore.get(this@MessageGuard).now.warnCareful
             if (verdict == Verdict.DANGER || careful) caught(this@MessageGuard, text, appName(sbn.packageName), verdict)
+            else if (verdict == Verdict.CAREFUL) BubbleService.alarm(Newest(text, appName(sbn.packageName), verdict = verdict)) // Only the colour changes.
             Shared.refresh(this@MessageGuard)
         }
+    }
+
+    /**
+     * Apps post the same message again and again while a chat is open, so the same words with the same time, or within
+     * half a minute, count once. Sent again later they are a new message. Hidden messages all read the same, so only the time counts.
+     */
+    private fun isRepeat(sbn: StatusBarNotification, text: String, isHidden: Boolean): Boolean = synchronized(seen) {
+        val what = sbn.packageName + text + if (isHidden) sbn.key else ""
+        val sent = sentAt(sbn.notification)
+        val now = System.currentTimeMillis()
+        if (seen.any { it.what == what && (it.sent == sent || !isHidden && now - it.at < 30_000) }) return true
+        seen.addLast(Seen(what, sent, now))
+        if (seen.size > 100) seen.removeFirst()
+        false
     }
 
     /** Android 15 hides messages with a code from apps like this one, and puts this text in their place. */
@@ -77,6 +95,7 @@ class MessageGuard : NotificationListenerService() {
 
     override fun onDestroy() {
         scope.cancel()
+        newest = null
         super.onDestroy()
     }
 
@@ -86,12 +105,19 @@ class MessageGuard : NotificationListenerService() {
             "com.instagram.android", "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.google.android.gm",
         )
 
+        @Volatile private var newest: Newest? = null
+
+        /** The last message that came in, if message warnings are on and it is less than an hour old. */
+        fun newest(context: Context) = newest?.takeIf { SettingsStore.get(context).now.messageGuard && hasAccess(context) && System.currentTimeMillis() - it.time < 3_600_000 }
+
         /** The newest message in a notification. */
         fun textOf(n: Notification): String {
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.lastOrNull()?.text?.let { return it.toString() }
             val extras = n.extras
             return (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString()
         }
+
+        private fun sentAt(n: Notification) = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.lastOrNull()?.timestamp ?: n.`when`
 
         /** The person has given Kavach access to notifications in the phone's settings. */
         fun hasAccess(context: Context) = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
@@ -100,8 +126,8 @@ class MessageGuard : NotificationListenerService() {
 
         suspend fun caught(context: Context, text: String, app: String, verdict: Verdict = Verdict.DANGER) {
             val settings = SettingsStore.get(context).now
-            if (settings.keepHistory) KavachDatabase.get(context).dao().add(Check(text = text.take(Scanner.MAX_LENGTH), verdict = verdict, source = app))
-            BubbleService.alarm(text)
+            if (settings.keepHistory) KavachDatabase.get(context).dao().add(Check(text = forHistory(text), verdict = verdict, source = app))
+            BubbleService.alarm(Newest(text, app, verdict = verdict))
             Alerts.show(
                 context, text.hashCode(),
                 (if (verdict == Verdict.DANGER) T("Looks like a scam: $app", "ठगी जस्तो देखिन्छ: $app") else T("Be careful: $app", "होसियार: $app"))[settings.lang],
@@ -115,7 +141,7 @@ class MessageGuard : NotificationListenerService() {
 object Alerts {
     private const val CHANNEL = "scam-alerts"
 
-    fun show(context: Context, id: Int, title: String, body: String, open: Intent) {
+    fun show(context: Context, id: Int, title: String, body: String, open: Intent, onLockScreen: Boolean = false) {
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, T("Scam warnings", "ठगीको चेतावनी")[SettingsStore.get(context).now.lang], NotificationManager.IMPORTANCE_HIGH),
@@ -127,7 +153,7 @@ object Alerts {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setVisibility(if (onLockScreen) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .build()

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { CATEGORIES } from '../../shared/phone.js';
 import { CallArt } from '../home/features/art.jsx';
-import { ago } from '../lib.js';
+import { numberSubject } from '../../shared/reports.js';
+import { ago, sendReports } from '../lib.js';
 import { Banner, Icon, useAction, Verdict } from './ui.jsx';
 
 const labelFor = (id) => CATEGORIES.find((c) => c.id === id)?.label;
@@ -22,7 +23,12 @@ export default function Numbers({ data, patch, call }) {
   };
   const report = (event) => {
     event.preventDefault();
-    run(async () => setNumber((await call('POST', '/numbers/report', { number: number.key, category })).number));
+    run(async () => {
+      const answer = (await call('POST', '/numbers/report', { number: number.key, category })).number;
+      setNumber(answer);
+      // It is saved here either way, so a problem with the shared list must not look like a failed report.
+      if (answer.canShare) await sendReports([numberSubject(answer)]).catch((problem) => { throw new Error(`Saved on this site, but not shared with the app. ${problem.message}`); });
+    });
   };
   const unreport = () => run(async () => setNumber((await call('POST', '/numbers/unreport', { number: number.key })).number));
   const block = () => run(async () => {
@@ -73,6 +79,7 @@ export default function Numbers({ data, patch, call }) {
                     </select>
                   </label>
                   <button type="submit" className="button" disabled={busy || !category}>Report it</button>
+                  {number.canShare && <p className="muted">This also counts in the Kavach app. Only a scrambled code of the number is sent there, never your name, and that part cannot be taken back.</p>}
                 </form>
               )}
             </>

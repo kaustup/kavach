@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ORGANISATIONS } from './nepal.js';
 import { parseNumber, rateNumber } from './phone.js';
-import { registrable, scan, scanLink } from './scan.js';
+import { codeOf, numberSubject } from './reports.js';
+import { registrable, scan, scanLink, withPeople } from './scan.js';
 
 const titles = (text) => scan(text).reasons.map((r) => r.title);
 
@@ -95,4 +96,25 @@ test('number ratings follow the reports', () => {
   assert.equal(rateNumber('foreign', 0).verdict, 'careful');
   assert.equal(rateNumber('mobile', 1).verdict, 'careful');
   assert.equal(rateNumber('mobile', 3).verdict, 'danger');
+});
+
+/* The same cases are in SharedTest.kt in the app. */
+const reportable = (text) => scan(text).subjects.map((s) => s.value);
+
+test('the website and the app report the same thing with the same code', async () => {
+  assert.equal(await codeOf(numberSubject(parseNumber('९८४१२३४५६७'))), '84c1495fb6dfece1dd607e4955dd3c702e1c49bde57e69284897c9f87a28d21e');
+  for (const text of ['http://New-Offer-Nepal.com/a?b=c', 'www.new-offer-nepal.com', 'Go to https://user@new-offer-nepal.com:8080/x now']) assert.deepEqual(reportable(text), ['new-offer-nepal.com'], text);
+  assert.deepEqual(reportable('https://bit.ly/3xYz?fbclid=1'), ['bit.ly/3xYz']);
+  assert.deepEqual(reportable('join https://t.me/easyjobs'), ['t.me/easyjobs']);
+});
+
+test('real sites and helplines cannot be reported', () => {
+  for (const text of ['https://esewa.com.np/x', 'https://www.facebook.com/page', 'https://m.youtube.com/watch?v=1', 'https://moha.gov.np', 'https://ku.edu.np', 'https://bit.ly', 'https://t.me/share/url?url=x', 'https://docs.google.com/viewer?url=x', 'https://google.com', 'hello']) assert.deepEqual(reportable(text), [], text);
+  for (const number of ['100', '01-5319044', '9851286770']) assert.equal(numberSubject(parseNumber(number)), null, number);
+});
+
+test('reports alone say be careful, together with the rules they say scam', () => {
+  assert.equal(withPeople(scan('https://new-offer-nepal.com'), 99).verdict, 'careful');
+  assert.equal(withPeople(scan('https://bit.ly/3xYz'), 3).verdict, 'danger');
+  assert.equal(withPeople(scan('https://new-offer-nepal.com'), 0).verdict, 'clear');
 });

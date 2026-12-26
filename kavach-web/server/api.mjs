@@ -1,12 +1,15 @@
 import { CATEGORIES, parseNumber, rateNumber } from '../shared/phone.js';
 import { INCIDENT_TYPES, SAFETY_ITEMS } from '../shared/content.js';
-import { MAX_LENGTH, scan } from '../shared/scan.js';
-import { Limiter, hashPassword, hashToken, randomToken, verifyPassword } from './security.mjs';
+import { numberSubject, peopleFor } from '../shared/reports.js';
+import { MAX_LENGTH, scan, withPeople } from '../shared/scan.js';
+import { Limiter, addressKey, hashPassword, hashToken, randomToken, verifyPassword } from './security.mjs';
 
 const SESSION_DAYS = 14;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 const MAX_CHECKS = 200;
 const MAX_ROWS = 200;
+const MAX_INCIDENTS = 20;
+const MAX_SESSIONS = 5;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -56,9 +59,10 @@ function checkName(value) {
 }
 
 /** Builds the /api handler. Returns false when the path is not an API path. */
-export function createApi(store, { secureCookies = false, tunnel = false } = {}) {
+export function createApi(store, { secureCookies = false, ipHeader = null, confirmed = async () => null } = {}) {
   const { data } = store;
   const loginTries = new Limiter(8, 15 * 60_000);
+  const accountTries = new Limiter(50, 60 * 60_000); // For one account, from everywhere together.
   const signups = new Limiter(20, 60 * 60_000);
   const writes = new Limiter(120, 60_000);
 
@@ -68,6 +72,8 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
   function openSession(res, user) {
     const token = randomToken();
     for (const [key, session] of Object.entries(data.sessions)) if (session.until <= Date.now()) delete data.sessions[key];
+    const mine = Object.entries(data.sessions).filter(([, session]) => session.userId === user.id).sort(([, a], [, b]) => b.until - a.until);
+    for (const [key] of mine.slice(MAX_SESSIONS - 1)) delete data.sessions[key];
     data.sessions[hashToken(token)] = { userId: user.id, until: Date.now() + SESSION_MS };
     res.setHeader('Set-Cookie', cookie(token, SESSION_MS / 1000));
   }
@@ -90,7 +96,10 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
   const userView = (user) => ({ id: user.id, name: user.name, email: user.email, keepHistory: user.keepHistory, createdAt: user.createdAt });
   const own = (list, user) => list.filter((row) => row.userId === user.id).map(({ userId, ...row }) => row);
 
-  function numberView(key, display, type, user) {
+  async function numberView(key, display, type, user) {
+    const list = await confirmed();
+    const subject = list && numberSubject({ key, type });
+    const people = subject ? await peopleFor([subject], list) : 0;
     const reports = data.numberReports.filter((report) => report.key === key);
     const categories = {};
     for (const report of reports) categories[report.category] = (categories[report.category] ?? 0) + 1;
@@ -103,7 +112,8 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
       lastReported: reports.map((r) => r.createdAt).sort().at(-1) ?? null,
       reportedByMe: reports.some((r) => r.userId === user.id),
       blocked: data.blocked.some((row) => row.userId === user.id && row.key === key),
-      ...rateNumber(type, reports.length),
+      canShare: Boolean(subject),
+      ...rateNumber(type, reports.length, people),
     };
   }
 
@@ -111,6 +121,10 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
     const number = parseNumber(value);
     if (!number) throw new HttpError(400, 'Enter a full phone number, like 9841234567 or +977 1 5319044.');
     return number;
+  };
+
+  const needRoom = () => {
+    if (store.full) throw new HttpError(503, 'Kavach is full right now. Try again later.');
   };
 
   const removeOwn = (name, user, test) => {
@@ -123,6 +137,7 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
   const routes = [
     ['POST', /^\/auth\/register$/, false, async ({ body, res, ip }) => {
       if (!signups.allow(ip)) throw new HttpError(429, 'Too many new accounts from here. Try again in an hour.');
+      needRoom();
       const email = clean(body.email, 300).toLowerCase();
       if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address.');
       const name = checkName(body.name);
@@ -138,7 +153,7 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
     ['POST', /^\/auth\/login$/, false, async ({ body, res, ip }) => {
       const email = clean(body.email, 300).toLowerCase();
       const key = `${ip} ${email}`;
-      if (!loginTries.allow(key)) throw new HttpError(429, 'Too many tries. Wait 15 minutes and try again.');
+      if (!loginTries.allow(key) || !accountTries.allow(email)) throw new HttpError(429, 'Too many tries. Wait 15 minutes and try again.');
       const user = data.users.find((row) => row.email === email);
       const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
       // Unknown emails do the same work, so timing does not reveal who has an account.
@@ -151,9 +166,12 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
     }],
 
     ['POST', /^\/auth\/logout$/, false, async ({ req, res }) => {
-      delete data.sessions[sessionKey(req)];
+      const key = sessionKey(req);
       res.setHeader('Set-Cookie', cookie('', 0));
-      store.save();
+      if (key && Object.hasOwn(data.sessions, key)) {
+        delete data.sessions[key];
+        store.save();
+      }
       return { ok: true };
     }],
 
@@ -193,12 +211,18 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
       return { ok: true };
     }],
 
+    // The list the homepage checker compares with in the visitor's own browser.
+    ['GET', /^\/confirmed$/, false, async () => ({ list: await confirmed() })],
+
     ['POST', /^\/checks$/, true, async ({ user, body }) => {
       const text = clean(body.text, MAX_LENGTH);
       if (!text) throw new HttpError(400, 'Paste a link or a message first.');
-      const result = scan(text);
+      const plain = scan(text);
+      const list = plain.subjects.length ? await confirmed() : null;
+      const result = list ? withPeople(plain, await peopleFor(plain.subjects, list)) : { ...plain, subjects: [] };
       const check = { id: store.id(), kind: result.kind, verdict: result.verdict, score: result.score, headline: result.headline, text: text.slice(0, 280), signs: result.reasons.map((r) => r.title), createdAt: now() };
       if (user.keepHistory) {
+        needRoom();
         data.checks.unshift({ ...check, userId: user.id });
         const mine = data.checks.filter((row) => row.userId === user.id);
         if (mine.length > MAX_CHECKS) {
@@ -219,7 +243,7 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
 
     ['POST', /^\/numbers\/check$/, true, async ({ user, body }) => {
       const { key, display, type } = needNumber(body.number);
-      return { number: numberView(key, display, type, user) };
+      return { number: await numberView(key, display, type, user) };
     }],
     ['POST', /^\/numbers\/report$/, true, async ({ user, body }) => {
       const { key, display, type } = needNumber(body.number);
@@ -227,19 +251,21 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
       if (!known(CATEGORIES, body.category)) throw new HttpError(400, 'Choose what happened.');
       if (data.numberReports.some((r) => r.key === key && r.userId === user.id)) throw new HttpError(409, 'You already reported this number.');
       if (data.numberReports.filter((r) => r.userId === user.id).length >= MAX_ROWS) throw new HttpError(429, 'You have reached the report limit.');
+      needRoom();
       data.numberReports.push({ userId: user.id, key, category: body.category, createdAt: now() });
-      return { number: numberView(key, display, type, user) };
+      return { number: await numberView(key, display, type, user) };
     }],
     ['POST', /^\/numbers\/unreport$/, true, async ({ user, body }) => {
       const { key, display, type } = needNumber(body.number);
       removeOwn('numberReports', user, (row) => row.key === key);
-      return { number: numberView(key, display, type, user) };
+      return { number: await numberView(key, display, type, user) };
     }],
     ['POST', /^\/blocked$/, true, async ({ user, body }) => {
       const { key, display } = needNumber(body.number);
       const mine = data.blocked.filter((row) => row.userId === user.id);
       if (mine.some((row) => row.key === key)) throw new HttpError(409, 'That number is already on your list.');
       if (mine.length >= MAX_ROWS) throw new HttpError(429, 'Your list is full.');
+      needRoom();
       const row = { id: store.id(), key, display, label: clean(body.label, 60), createdAt: now() };
       data.blocked.unshift({ ...row, userId: user.id });
       return { blocked: row };
@@ -257,7 +283,8 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
       if (when && !(/^\d{4}-\d{2}-\d{2}$/.test(when) && !Number.isNaN(Date.parse(when)))) throw new HttpError(400, 'Enter a valid date.');
       const amount = body.amount === '' || body.amount == null ? 0 : Number(body.amount);
       if (!Number.isFinite(amount) || amount < 0 || amount > 1e10) throw new HttpError(400, 'Enter the amount as a number.');
-      if (data.incidents.filter((row) => row.userId === user.id).length >= MAX_ROWS) throw new HttpError(429, 'You have reached the report limit.');
+      if (data.incidents.filter((row) => row.userId === user.id).length >= MAX_INCIDENTS) throw new HttpError(429, 'You have reached the report limit. Delete an old one first.');
+      needRoom();
       const row = { id: store.id(), type: body.type, what, when, amount, contact: clean(body.contact, 300), evidence: clean(body.evidence, 1000), status: 'draft', createdAt: now() };
       data.incidents.unshift({ ...row, userId: user.id });
       return { incident: row };
@@ -288,7 +315,13 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
   }
 
   return async function handle(req, res) {
-    const { pathname } = new URL(req.url, 'http://local');
+    let pathname;
+    try {
+      ({ pathname } = new URL(req.url, 'http://local'));
+    } catch {
+      send(res, 400, { error: 'That address could not be read.' });
+      return true;
+    }
     if (!pathname.startsWith('/api/')) return false;
     const path = pathname.slice(4).replace(/\/$/, '');
     try {
@@ -296,18 +329,21 @@ export function createApi(store, { secureCookies = false, tunnel = false } = {})
       const route = matches.find(([method]) => method === req.method);
       if (!route) throw new HttpError(matches.length ? 405 : 404, 'There is nothing here.');
       const [method, pattern, needsAccount, run] = route;
-      // Behind a Cloudflare tunnel every request comes from this computer, so the visitor is in a header.
-      const ip = (tunnel && req.headers['cf-connecting-ip']) || (req.socket.remoteAddress ?? '');
+      // Behind a proxy every request comes from the proxy, which puts the visitor in a header.
+      const ip = addressKey((ipHeader && req.headers[ipHeader]) || (req.socket.remoteAddress ?? ''));
 
       if (method !== 'GET') {
         // The cookie is SameSite=Strict already; this also refuses other sites on browsers that ignore it.
         const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'That request came from another site.');
+        if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) throw new HttpError(403, 'That request came from another site.');
         if (!writes.allow(ip)) throw new HttpError(429, 'Slow down a little and try again in a minute.');
       }
-      const user = currentUser(req);
+      let user = currentUser(req);
       if (needsAccount && !user) throw new HttpError(401, 'Log in first.');
       const body = method === 'GET' || method === 'DELETE' ? {} : await readBody(req);
+      // The account may have been closed while a slow request was still arriving.
+      user = currentUser(req);
+      if (needsAccount && !user) throw new HttpError(401, 'Log in first.');
       const result = await run({ req, res, user, body, ip, param: pattern.exec(path)[1] });
       if (method !== 'GET' && needsAccount) store.save();
       send(res, 200, result);

@@ -56,11 +56,11 @@ export function PanelArt() {
     <Scene>
       <rect x="12" y="14" width="264" height="210" rx="30" className="f-paper" />
       <rect x="32" y="34" width="224" height="58" rx="22" className="f-ink" />
-      <text x="144" y="70" className="t-paper bold" fontSize="20" textAnchor="middle">Quick check</text>
-      {['Calm', 'Balanced', 'Strict'].map((mode, i) => (
-        <g key={mode} transform={`translate(32 ${102 + i * 36})`}>
-          <rect width="224" height="32" rx="16" className={i === 1 ? 'f-sky' : 'f-mist'} />
-          <text x="112" y="22" className="bold" fontSize="17" textAnchor="middle">{mode}</text>
+      <text x="144" y="70" className="t-paper bold" fontSize="20" textAnchor="middle">Is this a scam?</text>
+      {['Call family', 'I was scammed'].map((label, i) => (
+        <g key={label} transform={`translate(32 ${102 + i * 54})`}>
+          <rect width="224" height="46" rx="20" className={i === 0 ? 'f-sky' : 'f-mist'} />
+          <text x="112" y="29" className="bold" fontSize="18" textAnchor="middle">{label}</text>
         </g>
       ))}
       <g transform="translate(270 78) scale(.84)">

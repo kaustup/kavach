@@ -2,18 +2,25 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { parseNumber } from '../shared/phone.js';
+import { codeOf, linkSubject, numberSubject } from '../shared/reports.js';
 import { createApi } from './api.mjs';
+import { confirmedList } from './confirmed.mjs';
+import { addressKey } from './security.mjs';
 import { Store } from './store.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'kavach-'));
 const file = join(folder, 'db.json');
 const server = createServer();
 let base;
+let store;
+let confirmed = null;
 
 before(async () => {
-  const api = createApi(new Store(file));
+  const api = createApi(store = new Store(file), { ipHeader: 'x-real-ip', confirmed: async () => confirmed });
   server.on('request', async (req, res) => (await api(req, res)) || res.writeHead(404).end());
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -142,4 +149,105 @@ test('bad input gets a clear answer', async () => {
   assert.equal((await user('GET', '/nothing')).status, 404);
   const broken = await fetch(`${base}/api/auth/login`, { method: 'POST', body: '{oops' });
   assert.equal(broken.status, 400);
+});
+
+const ip = (address) => ({ 'x-real-ip': address });
+
+test('a broken address gets an answer instead of stopping the server', async () => {
+  for (const path of ['//', '/\\', 'http://[']) {
+    const line = await new Promise((done, fail) => {
+      const socket = connect(server.address().port, '127.0.0.1', () => socket.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+      socket.once('data', (data) => { done(String(data).split('\r\n')[0]); socket.destroy(); });
+      socket.once('error', fail);
+    });
+    assert.match(line, /^HTTP\/1\.1 4\d\d/, path);
+  }
+  assert.equal((await person()('GET', '/auth/me')).status, 200);
+});
+
+test('IPv6 visitors are counted by their network', () => {
+  assert.equal(addressKey('2001:db8:1:2:aaaa::1'), addressKey('2001:0db8:0001:0002:ffff:1:2:3'));
+  assert.notEqual(addressKey('2001:db8:1:2::1'), addressKey('2001:db8:1:3::1'));
+  assert.equal(addressKey('::ffff:1.2.3.4'), '1.2.3.4');
+  assert.equal(addressKey('::1'), '0:0:0:0::/64');
+});
+
+test('changing address does not allow endless guesses', async () => {
+  await person()('POST', '/auth/register', join_('spread'), ip('10.0.0.1'));
+  let last;
+  for (let i = 0; i < 51; i++) last = await person()('POST', '/auth/login', { email: 'spread@example.com', password: 'nope' }, ip(`10.1.${i}.1`));
+  assert.equal(last.status, 429);
+});
+
+test('sessions and reports cannot pile up', async () => {
+  const user = person();
+  await user('POST', '/auth/register', join_('piler'), ip('10.0.0.2'));
+  const { user: me } = await user('GET', '/auth/me');
+  for (let i = 0; i < 7; i++) await person()('POST', '/auth/login', join_('piler'), ip('10.0.0.2'));
+  assert.equal(Object.values(store.data.sessions).filter((s) => s.userId === me.id).length, 5);
+  const fresh = person();
+  await fresh('POST', '/auth/login', join_('piler'), ip('10.0.0.2'));
+  const codes = [];
+  for (let i = 0; i < 21; i++) codes.push((await fresh('POST', '/incidents', { type: 'money', what: 'They called and took it.' }, ip('10.0.0.2'))).status);
+  assert.deepEqual([codes.filter((c) => c === 200).length, codes.at(-1)], [20, 429]);
+});
+
+test('a full store takes nothing new but still lets people delete', async () => {
+  const user = person();
+  await user('POST', '/auth/register', join_('late'), ip('10.0.0.3'));
+  const { blocked } = await user('POST', '/blocked', { number: '9841111112' }, ip('10.0.0.3'));
+  Object.defineProperty(store, 'full', { value: true, configurable: true });
+  assert.equal((await person()('POST', '/auth/register', join_('later'), ip('10.0.0.3'))).status, 503);
+  assert.equal((await user('POST', '/checks', { text: 'hello there' }, ip('10.0.0.3'))).status, 503);
+  assert.equal((await user('DELETE', `/blocked/${blocked.id}`, undefined, ip('10.0.0.3'))).status, 200);
+  delete store.full;
+});
+
+test('odd origins and empty logouts are handled quietly', async () => {
+  assert.equal((await person()('POST', '/auth/login', join_('x'), { origin: 'null' })).status, 403);
+  let saves = 0;
+  const save = store.save;
+  store.save = () => { saves++; };
+  await person()('POST', '/auth/logout', {});
+  store.save = save;
+  assert.equal(saves, 0);
+});
+
+const REPORTED_LINK = 'https://new-offer-nepal.com/a';
+
+test('confirmed reports reach checks, numbers and the homepage list', async () => {
+  const user = person();
+  await user('POST', '/auth/register', join_('linked'), ip('10.0.0.9'));
+  assert.equal((await user('POST', '/checks', { text: REPORTED_LINK }, ip('10.0.0.9'))).result.verdict, 'clear');
+  assert.deepEqual((await user('POST', '/checks', { text: REPORTED_LINK }, ip('10.0.0.9'))).result.subjects, [], 'Nothing to report while Supabase is not set up');
+  const number = parseNumber('9807654321');
+  confirmed = { [await codeOf(linkSubject(REPORTED_LINK))]: 3, [await codeOf(numberSubject(number))]: 4 };
+  const { result, check } = await user('POST', '/checks', { text: REPORTED_LINK }, ip('10.0.0.9'));
+  assert.deepEqual([result.verdict, check.verdict, result.reasons[0].title], ['careful', 'careful', '3 people reported this']);
+  assert.equal((await user('POST', '/numbers/check', { number: '980-7654321' }, ip('10.0.0.9'))).number.headline, 'People reported this number');
+  assert.deepEqual((await person()('GET', '/confirmed')).list, confirmed);
+  confirmed = null;
+});
+
+test('a slow or broken Supabase never breaks the site', async () => {
+  const code = 'a'.repeat(64);
+  let answer = [200, JSON.stringify({ [code]: 3, rubbish: 9, ['b'.repeat(64)]: 'x' })];
+  const fake = createServer((req, res) => { if (answer) res.writeHead(answer[0]).end(answer[1]); });
+  await new Promise((done) => fake.listen(0, '127.0.0.1', done));
+  const get = confirmedList({ url: `http://127.0.0.1:${fake.address().port}`, key: 'x', fresh: -1, wait: 200 });
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    assert.deepEqual(await get(), { [code]: 3 });
+    for (answer of [[500, ''], [200, '<html>'], [404, '{}'], null]) {
+      await get();
+      await new Promise((done) => setTimeout(done, answer ? 60 : 260));
+      assert.deepEqual(await get(), { [code]: 3 });
+    }
+    assert.deepEqual(await confirmedList({ url: 'http://127.0.0.1:1', key: 'x', wait: 200 })(), null);
+  } finally {
+    console.error = quiet;
+    fake.closeAllConnections();
+    fake.close();
+  }
 });

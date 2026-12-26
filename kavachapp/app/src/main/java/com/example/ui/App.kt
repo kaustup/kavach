@@ -49,6 +49,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.platform.LocalContext
 import com.example.KavachModel
 import com.example.guard.ScamTriangle
+import com.example.guard.showCall
 import com.example.data.T
 import kotlinx.coroutines.delay
 
@@ -119,7 +120,7 @@ private fun Screens(model: KavachModel) {
             composable("pause") {
                 val context = LocalContext.current
                 val moment = remember { ScamTriangle.moment }
-                PauseScreen(moment, { context.dial(model.settings.now.family) }, { nav.popBackStack(); open("help") }, { back() })
+                PauseScreen(moment, { back(); showCall(context) }, model.settings.now.family.takeIf { it.isNotBlank() }?.let { number -> { context.dial(number) } }, { nav.popBackStack(); open("help") }, { back() })
             }
             composable("settings") { SettingsScreen(model, back) }
         }

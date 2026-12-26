@@ -2,7 +2,9 @@ package com.example.guard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -19,7 +21,13 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
-/** A window over whatever app is open, with a Compose screen inside. Call [attach] once the subclass is ready to draw. */
+/** Opens the dialer with [number]. False when the phone has none, such as a tablet. */
+fun dialFrom(context: Context, number: String) = runCatching {
+    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}.isSuccess
+
+/** A window over whatever app is open, with a Compose screen inside. Call [attach] once the subclass is ready to draw.
+ * Making one fails when the permission was just taken away, so whoever makes it has to catch that. */
 @SuppressLint("ViewConstructor")
 abstract class OverlayWindow(context: Context, private val onGone: () -> Unit) : FrameLayout(context), LifecycleOwner, SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
@@ -56,7 +64,7 @@ abstract class OverlayWindow(context: Context, private val onGone: () -> Unit) :
         if (gone) return
         gone = true
         registry.currentState = Lifecycle.State.DESTROYED
-        windows.removeView(this)
+        runCatching { windows.removeView(this) }
         onGone()
     }
 
