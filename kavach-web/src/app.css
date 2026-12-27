@@ -68,6 +68,7 @@ body { margin: 0; font-family: 'Geist', 'Noto Sans Devanagari', -apple-system, '
 .panel h2 + .big { margin-top: 20px; }
 .panel h2 + p { margin-top: 10px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.panel > .after { margin-top: 16px; }
 .link-panel { display: flex; flex-direction: column; min-height: 220px; text-decoration: none; transition: scale .25s cubic-bezier(.22, 1, .36, 1); }
 .link-panel:hover { scale: .985; }
 .link-panel .figure { margin-top: auto; padding-top: 24px; font-size: 80px; font-weight: 600; line-height: 1; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
@@ -86,6 +87,8 @@ body { margin: 0; font-family: 'Geist', 'Noto Sans Devanagari', -apple-system, '
 :where(:scope).kv-app .button.quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--well) 88%, var(--text)); }
 :where(:scope).kv-app .button.asking { background: #c22f12; color: #fff; }
 .button.wide { width: 100%; }
+.button.open-app { margin-top: 20px; }
+.button.google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-top: 24px; background: #fff; color: #0B1F3A; box-shadow: inset 0 0 0 1.5px #0B1F3A33; }
 .icon-button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: background-color .2s; }
 .icon-button:hover { background: var(--well); }
 .text-button { padding: 4px; border: 0; border-radius: 6px; background: none; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -154,6 +157,10 @@ form.panel > .stack:first-child { margin-top: 0; }
 .contacts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
 .contacts small { display: block; font-size: 14px; color: var(--quiet); }
 .contacts a { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; text-underline-offset: 4px; }
+.synced { list-style: none; margin: 8px 0 18px; padding: 0; }
+.synced li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.synced-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.synced span { color: var(--quiet); font-size: 15px; }
 .habits { margin-top: 14px; }
 .habits label { display: flex; gap: 14px; padding: 12px 0; cursor: pointer; }
 .habits b { display: block; font-weight: 500; }

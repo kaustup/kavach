@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { codeOf, PROJECT } from '../shared/reports.js';
 
-/** Calls Kavach's own server. Throws an Error whose message can be shown as it is. */
+// Calls Kavach's own server. Throws an Error whose message can be shown as it is.
 export async function api(method, path, body) {
   let response;
   try {
@@ -22,10 +22,9 @@ export async function api(method, path, body) {
   return data;
 }
 
-/**
- * Tells everyone on Kavach about a scam. It goes straight from the visitor to Supabase, because the
- * database counts each connection once and would otherwise see every visitor as this server.
- */
+// Tells everyone on Kavach about a scam. It goes straight from the visitor to Supabase, because
+// the database counts each connection once and would otherwise see every visitor as this
+// server.
 export async function sendReports(subjects) {
   for (const subject of subjects) {
     let response;
@@ -61,10 +60,9 @@ export function usePath() {
   return path.replace(/\/+$/, '') || '/';
 }
 
-/**
- * How often a password shows up in known leaks. Only the first 5 characters of its SHA-1 code are
- * sent to haveibeenpwned.com, which answers with every leaked code that starts the same way.
- */
+// How often a password shows up in known leaks. Only the first 5 characters of its SHA-1 code
+// are sent to haveibeenpwned.com, which answers with every leaked code that starts the same
+// way.
 export async function timesLeaked(password) {
   const bytes = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(password));
   const hash = [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();

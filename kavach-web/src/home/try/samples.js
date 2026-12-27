@@ -1,4 +1,4 @@
-/* Made-up messages in the style of real ones. The web addresses in the fakes are invented. */
+// Made-up messages in the style of real ones. The web addresses in the fakes are invented.
 export const SAMPLES = [
   { id: 'kyc', label: 'KYC text', text: 'Dear customer, your eSewa KYC has expired. Your account will be blocked today. Update now: http://esewa-kyc.top/verify' },
   { id: 'nepali', label: 'नेपाली', text: 'बधाई छ! तपाईंले रु २५ लाखको पुरस्कार जित्नुभयो। पैसा लिन ओटीपी पठाउनुहोस्।' },

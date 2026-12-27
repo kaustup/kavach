@@ -3,8 +3,8 @@ import { PROJECT } from '../shared/reports.js';
 const FRESH = 60_000;
 const BIGGEST = 1_000_000;
 
-/** Keeps a copy of the confirmed scams from Supabase. When Supabase is slow or down, the last copy is used,
-    so the site never waits long for it and never breaks because of it. */
+// Keeps a copy of the confirmed scams from Supabase. When Supabase is slow or down, the last
+// copy is used, so the site never waits long for it and never breaks because of it.
 export function confirmedList({ url = PROJECT.url, key = PROJECT.key, fresh = FRESH, wait = 4000 } = {}) {
   let list = null; // Until Supabase has answered once, the site does not mention sharing.
   let tried = -Infinity;

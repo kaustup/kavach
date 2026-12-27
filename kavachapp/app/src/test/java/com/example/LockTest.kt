@@ -4,7 +4,7 @@ import com.example.data.Scanner
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The scores shown on stage. A change to any of these changes the pitch. */
+// The scores shown on stage. A change to any of these changes the pitch.
 class LockTest {
     private fun lock(score: Int, text: String) = assertEquals(text, score, Scanner.scan(text).score)
 
@@ -18,7 +18,8 @@ class LockTest {
         lock(35, "00020101021226250007fonepay01109841000000520400005303524540450005802NP5910R SHRESTHA6009KATHMANDU6304DEC5")
     }
 
-    /** The two codes in demo-qr-print.png. A personal code without an amount scores 25 and shows green, so the printed one has an amount. */
+    // The two codes in demo-qr-print.png. A personal code without an amount scores 25 and shows
+    // green, so the printed one has an amount.
     @Test fun printedDemoCodes() {
         lock(35, "00020101021226280007fonepay0113DEMO-NOT-REAL52040000530352454038505802NP5913SUNITA SHARMA6007ITAHARI63047604")
         lock(0, "00020101021126280007fonepay0113DEMO-NOT-REAL5204541153035245802NP5914ITAHARI KIRANA6007ITAHARI6304573A")

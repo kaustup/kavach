@@ -5,7 +5,6 @@ import com.example.data.Scanner
 import com.example.data.familyQuestion
 import com.example.data.Verdict
 import com.example.guard.Moment
-import com.example.guard.PanelWindow
 import com.example.guard.WalletWatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,12 +28,6 @@ class TriangleTest {
     @Test fun `a message that brings a code is not asking for one`() {
         listOf("Use OTP 482913 to confirm your payment of Rs 500", "Enter OTP 482913 to log in to Khalti", "OTP 482913: enter it to submit your request").forEach { assertEquals(it, Verdict.CLEAR, Scanner.scan(it).verdict) }
         listOf("Enter your OTP to confirm", "Send me the OTP 482913", "Reply with the code 482913 and your PIN").forEach { assertTrue(it, Scanner.scan(it).verdict != Verdict.CLEAR) }
-    }
-
-    @Test fun `the newest of what was copied and what came in is checked`() {
-        assertTrue(PanelWindow.useMessage(copiedAt = 0, messageAt = 10 * 60_000))
-        assertFalse("Copied after the message", PanelWindow.useMessage(copiedAt = 10 * 60_000, messageAt = 5 * 60_000))
-        assertFalse("Copied just before it", PanelWindow.useMessage(copiedAt = 10 * 60_000, messageAt = 11 * 60_000))
     }
 
     @Test fun `wallets and banks are recognised by name`() {

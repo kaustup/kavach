@@ -22,7 +22,7 @@ export const INCIDENT_TYPES = [
 
 const orBlank = (value) => value || '(fill in)';
 
-/** The complaint as plain text, ready to paste into an email or the Cyber Bureau's form. */
+// The complaint as plain text, ready to paste into an email or the Cyber Bureau's form.
 export function complaintText(incident, user) {
   const type = INCIDENT_TYPES.find((t) => t.id === incident.type)?.label ?? 'Something else';
   return `To: ${CYBER_BUREAU.name}

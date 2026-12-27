@@ -14,7 +14,7 @@ function readPalette(el) {
   };
 }
 
-/** Plays the ribbon scene. `rush` is a ref: while true, the items travel faster. */
+// Plays the ribbon scene. `rush` is a ref: while true, the items travel faster.
 export default function Ribbons({ rush }) {
   const canvas = useRef(null);
 

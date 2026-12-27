@@ -10,7 +10,8 @@ const db = new PGlite()
 const code = (kind, value) => createHash('sha256').update(`kavach:${kind}:${value}`).digest('hex')
 const admin = async (query, args) => (await db.query(query, args)).rows
 
-/** Runs a query the way the internet would: as the role `anon`, with the caller's address in a header. */
+// Runs a query the way the internet would: as the role `anon`, with the caller's address in a
+// header.
 const as = (headers, query, args) => db.transaction(async (tx) => {
   await tx.query("select set_config('request.headers', $1, true)", [headers === null ? '' : JSON.stringify(headers)])
   await tx.exec('set local role anon')
@@ -64,6 +65,24 @@ const tests = {
     for (const headers of [null, {}, { 'cf-connecting-ip': 'nonsense' }]) {
       await assert.rejects(as(headers, 'select public.kavach_report($1, $2)', [code('link', 'x'), 'link']), /unknown sender/)
     }
+  },
+  'files and the four words are taken, other words are not': async () => {
+    const hash = code('file', 'a'.repeat(64))
+    const send = (word) => as(from('5.5.5.6'), 'select public.kavach_report($1, $2, $3) as r', [hash, 'file', word])
+    await assert.rejects(send('my bank said'), /not a report/)
+    assert.equal((await send('OTP'))[0].r, 'ok')
+    assert.deepEqual(await admin('select kind, category from kavach_private.reports where hash = $1', [hash]), [{ kind: 'file', category: 'OTP' }])
+  },
+  'a database of version 2.8 is brought up to date and keeps its reports': async () => {
+    const old = new PGlite()
+    await old.exec(`create role anon nologin; create role authenticated nologin; create schema kavach_private;
+      create table kavach_private.reports (hash text not null check (hash ~ '^[0-9a-f]{64}$'), kind text not null check (kind in ('link', 'number')), reporter text not null, created_at timestamptz not null default now(), primary key (hash, reporter));
+      insert into kavach_private.reports (hash, kind, reporter) values ('${code('link', 'old.example')}', 'link', 'x');
+      create function public.kavach_report(p_hash text, p_kind text) returns text language sql as 'select ''old''';`)
+    await old.exec(sql)
+    await old.query("insert into kavach_private.reports (hash, kind, reporter) values ($1, 'file', 'y')", [code('file', 'b')])
+    assert.equal((await old.query('select count(*)::int as n from kavach_private.reports')).rows[0].n, 2)
+    assert.equal((await old.query("select count(*)::int as n from pg_proc where proname = 'kavach_report'")).rows[0].n, 1)
   },
   'the internet cannot reach the tables or helpers': async () => {
     for (const query of [

@@ -21,6 +21,9 @@
   .card.paper { background: var(--paper); }
   .card.butter { background: var(--butter); }
   .card.sky { background: var(--sky); }
+  .card.forest { background: #1f58c4; color: var(--paper); }
+  .card.coral { background: var(--coral); }
+  .card.mist { background: var(--soft); }
   .card.night {
     grid-column: 1 / -1;
     display: grid;
@@ -79,6 +82,7 @@
   .f-soft { fill: var(--soft); }
   .f-sky { fill: var(--sky); }
   .f-coral { fill: var(--coral); }
+  .f-butter { fill: var(--butter); }
   .s-ink { fill: none; stroke: var(--ink); stroke-width: 7; }
   .guard { stroke: var(--ink); stroke-width: 9; stroke-linejoin: round; }
 

@@ -1,11 +1,10 @@
 import { Shield } from '../brand.jsx';
 
-/* Card artwork: coins, screenshots and a letter. Every drawing is 420 x 320 and is cropped by the card. */
+// Card artwork: coins, screenshots and a letter. Every drawing is 420 x 320 and is cropped by
+// the card.
 
-/**
- * One coin. `k` is how far it is tipped towards you: 1 is face on, 0.34 is lying down.
- * `depth` is its thickness.
- */
+// One coin. `k` is how far it is tipped towards you: 1 is face on, 0.34 is lying down. `depth`
+// is its thickness.
 function Token({ x, y, r, k = 1, depth = r * 0.24, rot = 0, tone, className = 'hop', vars }) {
   const ry = r * k;
   const mark = r * 1.08;
@@ -57,7 +56,7 @@ function Card({ x, y, w, h, rot, tone, vars, children }) {
   );
 }
 
-/** Three screenshots: a chat, a receipt, a picture of the caller. */
+// Three screenshots: a chat, a receipt, a picture of the caller.
 export function ProofArt() {
   return (
     <Art>
@@ -77,7 +76,7 @@ export function ProofArt() {
   );
 }
 
-/** The complaint on its way. */
+// The complaint on its way.
 export function SendArt() {
   return (
     <Art>

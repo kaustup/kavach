@@ -11,14 +11,17 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
-// The Supabase project for shared scam reports, from .env. Without it the app is built without that feature.
-val sharing = Properties().apply { rootProject.file(".env").takeIf { it.exists() }?.reader()?.use(::load) }
+// The Supabase project for shared scam reports and signing in, from supabase.properties. A file called .env overrules it.
+// With -Poffline, or without either file, the app is built without those features.
+val sharing = Properties().apply {
+  if (!providers.gradleProperty("offline").isPresent) listOf("supabase.properties", ".env").forEach { name -> rootProject.file(name).takeIf { it.exists() }?.reader()?.use(::load) }
+}
 fun sharing(name: String) = sharing.getProperty(name, "").trim().trim('"', '\'').trimEnd('/')
 val supabaseUrl = sharing("SUPABASE_URL")
 val supabaseKey = sharing("SUPABASE_PUBLISHABLE_KEY")
 // Anyone can read a key out of an APK, so only the public kind may go in.
 val publicKey = supabaseKey.startsWith("sb_publishable_") || supabaseKey.split('.').let { it.size == 3 && "\"role\":\"anon\"" in String(Base64.getUrlDecoder().decode(it[1])) }
-require(supabaseUrl.isEmpty() == supabaseKey.isEmpty()) { ".env needs both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or neither." }
+require(supabaseUrl.isEmpty() == supabaseKey.isEmpty()) { "supabase.properties or .env needs both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or neither." }
 require(supabaseKey.isEmpty() || publicKey) { "SUPABASE_PUBLISHABLE_KEY must be the publishable key (sb_publishable_...). Never put a secret key or an access token here." }
 require(supabaseUrl.isEmpty() || Regex("https://[a-z0-9-]+\\.supabase\\.co").matches(supabaseUrl)) { "SUPABASE_URL must look like https://yourproject.supabase.co" }
 
@@ -30,8 +33,8 @@ android {
     applicationId = "com.aistudio.kavach.npk72x"
     minSdk = 26
     targetSdk = 37
-    versionCode = 7
-    versionName = "2.5"
+    versionCode = 18
+    versionName = "2.15"
 
     buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
     buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
@@ -40,7 +43,6 @@ android {
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
@@ -63,12 +65,10 @@ android {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
     // A fast APK for real phones, to hand out at the demo: ./gradlew assembleDemo
@@ -92,8 +92,8 @@ android {
       isIncludeAndroidResources = true
       all {
         it.maxHeapSize = "2g"
-        it.maxParallelForks = 4
-        it.timeout = Duration.ofMinutes(4) // A stuck test should fail, not hang the build.
+        it.maxParallelForks = 6
+        it.timeout = Duration.ofMinutes(6) // A stuck test should fail, not hang the build.
       }
     }
   }

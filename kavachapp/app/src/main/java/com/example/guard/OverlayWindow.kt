@@ -21,13 +21,14 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
-/** Opens the dialer with [number]. False when the phone has none, such as a tablet. */
+// Opens the dialer with [number]. False when the phone has none, such as a tablet.
 fun dialFrom(context: Context, number: String) = runCatching {
     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }.isSuccess
 
-/** A window over whatever app is open, with a Compose screen inside. Call [attach] once the subclass is ready to draw.
- * Making one fails when the permission was just taken away, so whoever makes it has to catch that. */
+// A window over whatever app is open, with a Compose screen inside. Call [attach] once the
+// subclass is ready to draw. Making one fails when the permission was just taken away, so
+// whoever makes it has to catch that.
 @SuppressLint("ViewConstructor")
 abstract class OverlayWindow(context: Context, private val onGone: () -> Unit) : FrameLayout(context), LifecycleOwner, SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
@@ -43,17 +44,18 @@ abstract class OverlayWindow(context: Context, private val onGone: () -> Unit) :
 
     protected abstract fun back()
 
-    protected fun attach() {
+    // Without [own] the window covers the whole screen and blurs what is behind it.
+    protected fun attach(own: WindowManager.LayoutParams? = null) {
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.RESUMED
         setViewTreeLifecycleOwner(this)
         setViewTreeSavedStateRegistryOwner(this)
         addView(ComposeView(context).apply { setContent { Body() } })
-        val params = WindowManager.LayoutParams(
+        val params = own ?: WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT,
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && windows.isCrossWindowBlurEnabled) {
+        if (own == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && windows.isCrossWindowBlurEnabled) {
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             params.blurBehindRadius = 28
         }

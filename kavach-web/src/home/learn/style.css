@@ -1,0 +1,118 @@
+@scope (.learn-root) {
+  * { box-sizing: border-box; }
+  :scope { --coral: #ff9f8a; --butter: #ffe07a; --forest: #1f58c4; -webkit-font-smoothing: antialiased; }
+
+  section { --edge: 48px; padding: 96px var(--edge) 120px; overflow: clip; }
+  .heading { text-align: center; }
+  h2 { margin: 0; font-size: 96px; font-weight: 600; line-height: 1.1; letter-spacing: -0.045em; text-wrap: balance; }
+  .keep { white-space: nowrap; }
+  .heading p { margin: 36px 0 0; font-size: 24px; line-height: 32px; letter-spacing: -0.01em; color: var(--muted); }
+
+  button { border: 0; background: none; color: inherit; font: 500 18px/1.3 var(--font); letter-spacing: -0.01em; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 0.2s, color 0.2s, transform 0.2s var(--ease); }
+  button:active { transform: scale(0.97); }
+  :is(button, a):focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 3px; }
+  .sign { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .board { display: grid; grid-template-columns: 400px minmax(0, 1fr); max-width: 1280px; margin: 72px auto 0; overflow: hidden; border-radius: 32px; background: var(--forest); color: var(--paper); }
+  .side { display: flex; flex-direction: column; padding: 32px; }
+  .side :is(button):focus-visible { outline-color: var(--paper); }
+  .tongues { display: flex; padding: 5px; border-radius: 30px; background: #1a4ba8; }
+  .tongues button { flex: 1 0 auto; min-height: 48px; padding: 0 12px; border-radius: 24px; font-size: 17px; white-space: nowrap; }
+  .tongues button[aria-checked='true'] { background: var(--paper); color: var(--ink); }
+
+  /* The path winds from side to side, like in the app. */
+  .path { display: grid; gap: 14px; margin: 36px auto 4px; padding: 0; list-style: none; }
+  .path li { transform: translateX(calc(var(--x) * 72px)); }
+  .path button { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: #1a4ba8; box-shadow: 0 5px 0 #143c88; }
+  .path button:hover { background: #2a66d6; }
+  .path button:active { transform: translateY(4px); box-shadow: 0 1px 0 #143c88; }
+  .path .done { background: var(--sky); color: var(--ink); box-shadow: 0 5px 0 #7dabe0; }
+  .path button[aria-current='true'] { background: var(--butter); color: var(--ink); box-shadow: 0 5px 0 #d9b94a, 0 0 0 6px rgb(255 255 255 / 0.25); }
+
+  .play { display: flex; flex-direction: column; min-width: 0; min-height: 680px; margin: 12px 12px 12px 0; overflow: hidden; border-radius: 24px; background: var(--paper); color: var(--ink); }
+  .wait { margin: auto; font-size: 96px; }
+  .top { display: grid; gap: 18px; padding: 32px 40px 0; }
+  .top p { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 18px; color: var(--muted); }
+  .top b { font-weight: 600; color: var(--ink); }
+  .bar { height: 12px; overflow: hidden; border-radius: 6px; background: var(--mist); }
+  .bar span { display: block; height: 100%; border-radius: 6px; background: var(--sky-deep); transform: scaleX(var(--part)); transform-origin: left; transition: transform 0.5s var(--ease); }
+
+  .question { flex: 1; padding: 32px 40px; }
+  h3 { margin: 0; font-size: 36px; font-weight: 600; line-height: 1.25; letter-spacing: -0.03em; text-wrap: balance; }
+  figure { margin: 24px 0 0; padding: 20px 24px 24px; border-radius: 24px; background: var(--mist); }
+  figcaption { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; color: var(--muted); }
+  blockquote { margin: 10px 0 0; font-size: 24px; font-weight: 500; line-height: 1.45; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  mark { padding: 1px 6px; border-radius: 8px; background: var(--coral); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+  .options { display: grid; gap: 12px; margin-top: 24px; }
+  .options.two { grid-template-columns: 1fr 1fr; }
+  .options button { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 16px 20px; border-radius: 22px; box-shadow: inset 0 0 0 2px var(--soft); font-size: 20px; text-align: left; overflow-wrap: anywhere; }
+  .options button:not([aria-disabled='true']):hover { background: var(--mist); }
+  .options button[aria-disabled='true'] { cursor: default; transform: none; }
+  .dot { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--mist); }
+  .options .right { background: var(--sky); box-shadow: inset 0 0 0 2px var(--sky-deep); }
+  .options .wrong { background: #ffd9d0; box-shadow: inset 0 0 0 2px #c2452b; }
+  .options .rest { opacity: 0.55; }
+  .right .dot { background: var(--ink); color: var(--paper); }
+  .wrong .dot { background: #c2452b; color: var(--paper); }
+  .dot .sign { stroke-width: 3; }
+
+  .answer { padding: 0 40px; }
+  .answer.open { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px 40px; }
+  .answer.good { background: var(--sky); }
+  .answer.bad.open { background: var(--butter); }
+  .answer strong { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+  .answer p { margin: 4px 0 0; font-size: 19px; line-height: 1.4; }
+  .go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; flex: none; min-height: 58px; padding: 0 32px; border-radius: 29px; background: var(--ink); color: var(--paper); }
+  .go:hover { background: #262c37; }
+  .quiet { min-height: 58px; padding: 0 28px; border-radius: 29px; background: var(--mist); }
+
+  .end { display: grid; place-content: center; justify-items: center; flex: 1; gap: 20px; padding: 40px; text-align: center; }
+  .end .face { margin: 0; font-size: 150px; line-height: 1; }
+  .end h3 { font-size: 72px; line-height: 1; }
+  .end div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+
+  .more { margin: 40px 0 0; text-align: center; }
+  .more a { display: inline-flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 30px; border-radius: 29px; background: var(--paper); color: var(--ink); font-size: 20px; font-weight: 500; text-decoration: none; letter-spacing: -0.01em; }
+  .more a:hover { background: var(--soft); }
+
+  @media (max-width: 1279px) {
+    section { --edge: 32px; }
+    h2 { font-size: 72px; }
+    .heading p { margin-top: 24px; }
+    .board { grid-template-columns: 340px minmax(0, 1fr); }
+    .side { padding: 24px 20px; }
+    .tongues button { padding: 0 9px; font-size: 16px; }
+  }
+  /* On a phone the path lies down and scrolls sideways above the question. */
+  @media (max-width: 1023px) {
+    .board { grid-template-columns: minmax(0, 1fr); }
+    .side { padding: 20px 12px 8px; }
+    .path { grid-auto-flow: column; justify-content: start; gap: 14px; margin: 14px -12px 0; padding: 10px 20px 18px; overflow-x: auto; scrollbar-width: none; }
+    .path li { transform: none; }
+    .play { min-height: 600px; margin: 0 12px 12px; }
+  }
+  @media (max-width: 767px) {
+    section { --edge: 12px; padding: 48px var(--edge) 72px; }
+    h2 { font-size: clamp(38px, 12vw, 52px); }
+    .heading p { padding: 0 12px; font-size: 20px; line-height: 28px; }
+    .board { margin-top: 40px; border-radius: 28px; }
+    .play { margin: 0 8px 8px; border-radius: 22px; }
+    .top { padding: 22px 20px 0; }
+    .question { padding: 24px 20px; }
+    h3 { font-size: 27px; }
+    figure { padding: 16px 18px 18px; border-radius: 20px; }
+    blockquote { font-size: 20px; }
+    .options button { padding: 14px 16px; font-size: 18px; gap: 12px; }
+    .answer.open { flex-direction: column; align-items: stretch; gap: 18px; padding: 22px 20px; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .question, .end { animation: learn-in 0.4s var(--ease); }
+    .answer.open { animation: learn-up 0.35s var(--ease); }
+    .options .right .dot { animation: learn-pop 0.45s var(--ease); }
+  }
+}
+@keyframes learn-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes learn-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes learn-pop { 40% { transform: scale(1.3); } }

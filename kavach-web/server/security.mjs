@@ -19,7 +19,8 @@ export async function verifyPassword(password, saltHex, hashHex) {
   return timingSafeEqual(actual, expected);
 }
 
-/** The address to count tries by. One person can hold a whole IPv6 /64, so only that part is used. */
+// The address to count tries by. One person can hold a whole IPv6 /64, so only that part is
+// used.
 export function addressKey(ip) {
   const address = String(ip).split('%')[0].toLowerCase();
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address);
@@ -32,7 +33,7 @@ export function addressKey(ip) {
   return `${groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
-/** Allows `max` tries per key in each window. */
+// Allows `max` tries per key in each window.
 export class Limiter {
   constructor(max, windowMs) {
     this.max = max;

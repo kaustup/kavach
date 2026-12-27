@@ -1,8 +1,8 @@
 import { GUARD, SHIELD } from '../brand.jsx';
 import './art.css';
 
-/* Card artwork. Every drawing shares a 427 x 400 stage pinned to the bottom of its card;
-   shapes run past the stage on purpose and are cropped by the card. */
+// Card artwork. Every drawing shares a 427 x 400 stage pinned to the bottom of its card; shapes
+// run past the stage on purpose and are cropped by the card.
 
 function Stage({ name, align = 'xMidYMax', children }) {
   return (
@@ -12,7 +12,7 @@ function Stage({ name, align = 'xMidYMax', children }) {
   );
 }
 
-/** A round vault door that rolls aside to show the guard at home. */
+// A round vault door that rolls aside to show the guard at home.
 export function Vault() {
   const studs = Array.from({ length: 8 }, (_, i) => {
     const angle = (i * Math.PI) / 4 + Math.PI / 8;
@@ -45,7 +45,7 @@ export function Vault() {
   );
 }
 
-/** One click, and the key snaps in two. */
+// One click, and the key snaps in two.
 export function SnappedKey() {
   return (
     <Stage name="key">
@@ -86,7 +86,7 @@ function Fob({ name, label, body, text }) {
   );
 }
 
-/** Real and fake addresses on one ring, swinging apart. */
+// Real and fake addresses on one ring, swinging apart.
 export function Fobs() {
   return (
     <Stage name="fobs" align="xMinYMax">
@@ -99,7 +99,7 @@ export function Fobs() {
   );
 }
 
-/** The price on the receipt rolls, and still lands on 0. */
+// The price on the receipt rolls, and still lands on 0.
 export function Receipt() {
   return (
     <Stage name="receipt">

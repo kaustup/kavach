@@ -25,6 +25,13 @@ class RulesTest {
         assertEquals("$text -> ${outcome.reasons.map { it.title.en }}", verdict, outcome.verdict)
     }
 
+    // The side card finds its short words by the title of the reason, so a title that is
+    // renamed must be renamed there too.
+    @Test fun everyShortChipBelongsToAReasonThatExists() {
+        val code = listOf("data", "guard").flatMap { java.io.File("src/main/java/com/example/$it").walk().filter { file -> file.extension == "kt" } }.joinToString("\n") { it.readText() }
+        assertEquals(emptyList<String>(), com.example.ui.Warned.SHORT.map { it.first }.filter { "\"$it" !in code })
+    }
+
     @Test fun `every official address passes as itself`() = ORGANISATIONS.forEach { org ->
         org.domains.forEach { domain ->
             val outcome = Scanner.scan("https://$domain/login")

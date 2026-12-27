@@ -2,7 +2,7 @@ package com.example.data
 
 class Habit(val id: String, val title: T, val help: T)
 
-/** Things the phone cannot check by itself, so the person ticks them. */
+// Things the phone cannot check by itself, so the person ticks them.
 val HABITS = listOf(
     Habit("wallet-lock", T("My wallet and bank apps have their own lock", "मेरो वालेट र बैंक एपमा छुट्टै लक छ"), T("Turn on fingerprint or PIN lock inside each app.", "हरेक एपभित्र फिंगरप्रिन्ट वा PIN लक राख्नुहोस्।")),
     Habit("two-step", T("Two-step login is on for my email and Facebook", "मेरो इमेल र फेसबुकमा दुई चरणको लगइन छ"), T("Your email can reset every other password.", "इमेलबाट अरू सबै पासवर्ड फेर्न सकिन्छ।")),
@@ -22,7 +22,7 @@ val INCIDENT_TYPES = listOf(
     IncidentType("other", T("Something else", "अन्य")),
 )
 
-/** The complaint as plain text, ready for an email or the Cyber Bureau's form. */
+// The complaint as plain text, ready for an email or the Cyber Bureau's form.
 fun Report.complaint(lang: Lang): String {
     val kind = (INCIDENT_TYPES.find { it.id == type } ?: INCIDENT_TYPES.last()).label[lang]
     fun or(value: String, blank: T = T("(fill in)", "(भर्नुहोस्)")) = value.ifBlank { blank[lang] }
@@ -73,7 +73,7 @@ fun Report.complaint(lang: Lang): String {
 
 class Question(val sender: T, val message: T, val scam: Boolean, val why: T)
 
-/** "Scam or real?" The messages are made up, in the style of ones people in Nepal receive. */
+// "Scam or real?" The messages are made up, in the style of ones people in Nepal receive.
 val QUESTIONS = listOf(
     Question(T("Unknown number", "अपरिचित नम्बर"), T("Your eSewa account will be suspended today. Complete KYC: esewa-verify.top", "तपाईंको eSewa खाता आज बन्द हुनेछ। KYC पूरा गर्नुहोस्: esewa-verify.top"), true, T("eSewa's address is esewa.com.np. Anything else with its name in it is a copy.", "eSewa को ठेगाना esewa.com.np हो। नाम मिसाइएका अरू सबै नक्कल हुन्।")),
     Question(T("Your bank", "तपाईंको बैंक"), T("482913 is your OTP. Do not share it with anyone, including bank staff.", "तपाईंको OTP 482913 हो। बैंक कर्मचारीसहित कसैलाई नदिनुहोस्।"), false, T("Normal, if you just asked for it. It tells you to keep the code, not to send it.", "आफैंले मागेको हो भने सामान्य हो। यसले कोड नदिन भन्छ, माग्दैन।")),

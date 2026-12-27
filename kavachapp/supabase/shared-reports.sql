@@ -18,11 +18,17 @@ insert into kavach_private.settings default values on conflict do nothing;
 
 create table if not exists kavach_private.reports (
   hash text not null check (hash ~ '^[0-9a-f]{64}$'),
-  kind text not null check (kind in ('link', 'number')),
+  kind text not null,
   reporter text not null,
   created_at timestamptz not null default now(),
   primary key (hash, reporter)
 );
+-- Version 2.9 also takes codes of files, and one of four words for what it was about. Older tables are brought up to date.
+alter table kavach_private.reports add column if not exists category text;
+alter table kavach_private.reports drop constraint if exists reports_kind_check;
+alter table kavach_private.reports add constraint reports_kind_check check (kind in ('link', 'number', 'file'));
+alter table kavach_private.reports drop constraint if exists reports_category_check;
+alter table kavach_private.reports add constraint reports_category_check check (category in ('OTP', 'MONEY', 'LINK', 'JOB'));
 create index if not exists reports_by_reporter on kavach_private.reports (reporter, created_at);
 create index if not exists reports_by_time on kavach_private.reports (created_at);
 
@@ -63,12 +69,14 @@ begin
 end $$;
 
 -- One report. Answers 'ok', or 'limit' after 20 in a day from one connection.
-create or replace function public.kavach_report(p_hash text, p_kind text) returns text
+drop function if exists public.kavach_report(text, text);
+create or replace function public.kavach_report(p_hash text, p_kind text, p_category text default null) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   who text := kavach_private.reporter();
 begin
-  if p_hash is null or p_hash !~ '^[0-9a-f]{64}$' or p_kind is null or p_kind not in ('link', 'number') then
+  if p_hash is null or p_hash !~ '^[0-9a-f]{64}$' or p_kind is null or p_kind not in ('link', 'number', 'file')
+    or p_category is not null and p_category not in ('OTP', 'MONEY', 'LINK', 'JOB') then
     raise exception 'not a report' using errcode = '22023';
   end if;
   if who is null then raise exception 'unknown sender' using errcode = '22023'; end if;
@@ -79,7 +87,7 @@ begin
   if (select count(*) from kavach_private.reports where reporter = who and created_at > now() - interval '1 day') >= 20 then
     return 'limit';
   end if;
-  insert into kavach_private.reports (hash, kind, reporter) values (p_hash, p_kind, who);
+  insert into kavach_private.reports (hash, kind, reporter, category) values (p_hash, p_kind, who, p_category);
   return 'ok';
 end $$;
 
@@ -99,9 +107,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke execute on all functions in schema kavach_private from public, anon, authenticated;
-revoke execute on function public.kavach_report(text, text) from public, anon, authenticated;
+revoke execute on function public.kavach_report(text, text, text) from public, anon, authenticated;
 revoke execute on function public.kavach_scams() from public, anon, authenticated;
-grant execute on function public.kavach_report(text, text) to anon;
+grant execute on function public.kavach_report(text, text, text) to anon;
 grant execute on function public.kavach_scams() to anon;
 
 notify pgrst, 'reload schema';

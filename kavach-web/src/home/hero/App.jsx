@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Shield } from '../brand.jsx';
+import { APP_FILE, DownloadIcon, Shield } from '../brand.jsx';
 import Ribbons from './Ribbons.jsx';
 
 export default function App({ auth }) {
@@ -29,6 +29,10 @@ export default function App({ auth }) {
             >
               <Shield size={28} />
               <span>Check a message</span>
+            </a>
+            <a href={APP_FILE} download className="pill app">
+              <DownloadIcon />
+              <span>Download for Android</span>
             </a>
             <button type="button" className="pill quiet" onClick={() => (auth.signedIn ? auth.dashboard() : auth.signup())}>
               {auth.signedIn ? 'Open dashboard' : 'Create an account'}

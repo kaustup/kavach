@@ -3,8 +3,11 @@ import Nav from './nav/App.jsx';
 import Hero from './hero/App.jsx';
 import Features from './features/App.jsx';
 import Phone from './phone/App.jsx';
+import Screens from './screens/App.jsx';
+import Learn from './learn/App.jsx';
 import Try from './try/App.jsx';
 import Respond from './respond/App.jsx';
+import Plus from './plus/App.jsx';
 import Privacy from './privacy/App.jsx';
 import Cta from './cta/App.jsx';
 import Legal from './legal/App.jsx';
@@ -13,14 +16,17 @@ import './nav/style.css';
 import './hero/style.css';
 import './features/style.css';
 import './phone/style.css';
+import './screens/style.css';
+import './learn/style.css';
 import './try/style.css';
 import './respond/style.css';
+import './plus/style.css';
 import './privacy/style.css';
 import './cta/style.css';
 import './legal/style.css';
 import './footer/style.css';
 
-/** auth: { signedIn, login(), signup(), dashboard(tab?) } */
+// auth: { signedIn, login(), signup(), dashboard(tab?) }
 export default function Home({ auth }) {
   const root = useRef(null);
   const [theme, setTheme] = useState('light');
@@ -49,9 +55,12 @@ export default function Home({ auth }) {
       <main>
         <div className="section-root hero-root"><Hero auth={auth} /></div>
         <div className="section-root features-root"><Features /></div>
+        <div className="section-root screens-root"><Screens /></div>
         <div className="section-root phone-root"><Phone /></div>
+        <div className="section-root learn-root"><Learn /></div>
         <div className="section-root try-root"><Try auth={auth} /></div>
         <div className="section-root respond-root"><Respond auth={auth} /></div>
+        <div className="section-root plus-root"><Plus /></div>
         <div className="section-root privacy-root"><Privacy /></div>
         <div className="section-root cta-root"><Cta auth={auth} /></div>
         <div className="section-root legal-root"><Legal /></div>

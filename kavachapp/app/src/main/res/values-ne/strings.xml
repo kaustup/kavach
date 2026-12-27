@@ -2,7 +2,13 @@
 <resources>
     <string name="app_name">कवच</string>
     <string name="check">कवचमा जाँच्नुहोस्</string>
+    <string name="check_file">कवचमा फाइल जाँच्नुहोस्</string>
+    <string name="safe_tile">Safe Mode</string>
+    <string name="panic_tile">कवच प्यानिक</string>
     <string name="message_guard">कवच सन्देश चेतावनी</string>
     <string name="call_guard">कवच कल ब्लकिङ</string>
     <string name="tile">कपी गरेको जाँच</string>
+    <string name="screen_guard">कवच स्क्रिन रक्षक</string>
+    <string name="screen_guard_short">स्क्रिनमा ठगी देखिए सचेत गराउँछ</string>
+    <string name="screen_guard_about">च्याट, ब्राउजर वा ग्यालेरी खुला हुँदा कवचले स्क्रिनका अक्षर र तस्बिर पढ्छ र ठगी जस्तो देखिए सचेत गराउँछ।\n\nपासवर्ड वा तपाईंले टाइप गरेको कहिल्यै पढ्दैन, र वालेट र बैंकलाई छुँदैन। सबै जाँच यही फोनमा हुन्छ। स्क्रिनको तस्बिर पढ्नेबित्तिकै मेटिन्छ। डाउनलोड रक्षक चालु भए इन्स्टल पृष्ठ पनि चिनेर सचेत गराउँछ। भोल्युम माथि, तल, माथि थिचे प्यानिक पृष्ठ खुल्छ; अरू बटन हेरिँदैन र केही राखिँदैन। कवचले तपाईंको ठाउँमा केही थिच्दैन।</string>
 </resources>

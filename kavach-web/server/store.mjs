@@ -6,7 +6,8 @@ const FULL_AT = 50_000_000;
 
 const EMPTY = () => ({ users: [], sessions: {}, checks: [], numberReports: [], blocked: [], incidents: [] });
 
-/** Everything Kavach keeps, in one JSON file. Written through a temp file, so a crash cannot leave half of it. */
+// Everything Kavach keeps, in one JSON file. Written through a temp file, so a crash cannot
+// leave half of it.
 export class Store {
   constructor(file) {
     this.file = file;
@@ -23,7 +24,7 @@ export class Store {
     this.size = Buffer.byteLength(text);
   }
 
-  /** Nothing new is taken in from here on, so that visitors cannot fill the disk. */
+  // Nothing new is taken in from here on, so that visitors cannot fill the disk.
   get full() {
     return this.size > FULL_AT;
   }

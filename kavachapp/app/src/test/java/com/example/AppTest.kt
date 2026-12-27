@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
@@ -72,7 +73,8 @@ import java.io.File
 
 private const val PHONE = "w411dp-h891dp-xhdpi"
 
-/** Runs the real app without a phone, clicks through it, and saves a picture of every screen in build/screens. */
+// Runs the real app without a phone, clicks through it, and saves a picture of every screen in
+// build/screens.
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = PHONE)
@@ -81,10 +83,24 @@ abstract class AppBase {
     protected val context: Context = ApplicationProvider.getApplicationContext()
     protected lateinit var scenario: ActivityScenario<MainActivity>
 
+    // AndroidX keeps the first application it sees for all view models. On a phone there is
+    // only one, here every test has its own.
     @Before fun fresh() {
-        listOf(KavachDatabase::class.java, SettingsStore::class.java).forEach { type ->
+        androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java.declaredFields
+            .single { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java }.apply { isAccessible = true }.set(null, null)
+        listOf("tally", "journal", "senders", "learn", "access", "family", "records", "files", "safe", "sites", "quiet", "panic", "shops", "account", "plus", "ads").forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+        (MessageGuard::class.java.getDeclaredField("seen").apply { isAccessible = true }.get(null) as MutableCollection<*>).clear()
+        listOf(KavachDatabase::class.java, SettingsStore::class.java, com.example.data.Tally::class.java, com.example.data.Journal::class.java, com.example.learn.LearnStore::class.java, com.example.data.FamilyStore::class.java, com.example.data.Records::class.java, com.example.data.SafeSites::class.java).forEach { type ->
             type.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
         }
+        com.example.learn.Round.luck = kotlin.random.Random(4)
+        com.example.guard.Access.forget()
+        com.example.guard.FileGuard.forget(); com.example.guard.InstallWatch.forget(); com.example.guard.CallWatch.forget(); com.example.guard.CallTalk.forget(); com.example.guard.Panic.forget()
+        com.example.guard.SafeMode.forget(); com.example.data.Blocklist.forget(); com.example.data.AdList.forget(); File(context.filesDir, "sites.kvl").delete(); File(context.filesDir, "ads.kvl").delete()
+        guardRuns(false)
+        com.example.guard.Live.clear(); com.example.guard.Quiet.home = false; com.example.guard.Cards.forget()
+        com.example.guard.Trace.clear()
+        com.example.data.Account.secret = { javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "AES") }; runBlocking { com.example.data.Account.load(context) }
         Shared.address = ""
         Shared::class.java.getDeclaredField("list").apply { isAccessible = true }.set(Shared, null)
         File(context.filesDir, "shared-scams.json").delete()
@@ -95,10 +111,19 @@ abstract class AppBase {
         shadowOf(context.getSystemService(RoleManager::class.java)).apply { if (RoleManager.ROLE_CALL_SCREENING in heldRoles()) removeHeldRole(RoleManager.ROLE_CALL_SCREENING) }
     }
 
+    // As if the person had allowed both, and Android had started both.
+    @Suppress("UNCHECKED_CAST")
+    protected fun guardRuns(on: Boolean) {
+        android.provider.Settings.Secure.putString(context.contentResolver, "enabled_accessibility_services", if (on) com.example.guard.ScreenGuard.component(context).flattenToString() else "")
+        if (on) android.provider.Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", MessageGuard.component(context).flattenToString())
+        MessageGuard.live.value = on
+        (com.example.guard.ScreenGuard::class.java.getDeclaredField("state").apply { isAccessible = true }.get(null) as kotlinx.coroutines.flow.MutableStateFlow<Boolean>).value = on
+    }
+
     protected fun heldRoles() = context.getSystemService(RoleManager::class.java).let { roles -> listOf(RoleManager.ROLE_CALL_SCREENING).filter(roles::isRoleHeld) }
 
-    protected fun start(settings: Settings = Settings(onboarded = true), intent: Intent = Intent(context, MainActivity::class.java)) {
-        SettingsStore.get(context).update { settings }
+    protected fun start(settings: Settings = Settings(onboarded = true), intent: Intent = Intent(context, MainActivity::class.java), login: Boolean = false) {
+        SettingsStore.get(context).update { settings.copy(asked = !login) }
         scenario = ActivityScenario.launch(intent)
     }
 
@@ -114,25 +139,72 @@ abstract class AppBase {
         }
     }
 
+    // Moves the clock on frame by frame and keeps a picture of each one in build/frames.
+    protected fun film(tag: String, frames: Int, step: Long = 40) {
+        compose.mainClock.autoAdvance = false
+        repeat(frames) { i ->
+            compose.mainClock.advanceTimeBy(step)
+            scenario.onActivity { activity ->
+                val view = activity.window.decorView
+                val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(picture))
+                File("build/frames/$tag").apply { mkdirs() }.resolve("%04d.jpg".format(i)).outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            }
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
     protected fun save(bitmap: Bitmap, name: String) =
         File("build/screens").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    // Every word must be readable: nothing cut off, pushed out of the screen or squeezed into
+    // three dots. Returns what is not.
+    protected fun cut(where: String): List<String> {
+        compose.waitForIdle()
+        val wide = context.resources.displayMetrics.widthPixels
+        return compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has text") { androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult in it.config }, useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { node ->
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.firstOrNull() ?: return@mapNotNull null
+            val words = layout.layoutInput.text.text
+            // A long message or address in a list is shortened on purpose, over whole lines.
+            val meant = layout.layoutInput.overflow == androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            val box = node.boundsInRoot
+            val left = node.positionInRoot.x
+            val broken = layout.lineCount > 1 && !meant && (0 until layout.lineCount - 1).any { line -> layout.getLineEnd(line).let { it in 1 until words.length && words[it - 1].isLetter() && words[it].isLetter() && words[it - 1].code < 128 && !words.contains('/') } }
+            val last = layout.lineCount - 1
+            val widest = (0..last).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+            val cut = !meant && (widest > node.size.width + 1.5f || layout.getLineBottom(last) > node.size.height + 1.5f || layout.getLineEnd(last) < words.length)
+            when {
+                words.isBlank() || box.width <= 0f || box.height <= 0f -> null
+                broken -> "$where: broken inside a word: $words"
+                cut -> "$where: cut: $words"
+                left < -1 || left + node.size.width > wide + 1 -> "$where: outside the screen: $words"
+                box.width < node.size.width - 2 -> "$where: covered at the side: $words"
+                else -> null
+            }
+        }
+    }
+
+    protected val AAMA = com.example.data.Family(listOf(com.example.data.Member(1, "Sita", com.example.data.Relation.AAMA, "+9779841000001", 0)), 1)
 
     protected fun waitFor(text: String) = compose.waitUntil(8000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     protected fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
-    protected fun panel(name: String, lang: Lang, guards: Guards, left: Boolean = true, checked: String? = null, family: Boolean = true) {
+    protected fun panel(name: String, lang: Lang, guards: Guards, left: Boolean = true, checked: String? = null, family: Boolean = true, missing: List<com.example.guard.Missing> = emptyList(), counts: com.example.data.Counts = com.example.data.Counts(12, 3), from: String? = "Viber", tapped: String? = null, dark: Boolean = true) {
         start(Settings(onboarded = true))
         scenario.onActivity { activity ->
             activity.setContent {
-                KavachTheme(lang, dark = true) {
+                KavachTheme(lang, dark = dark) {
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A6FA8), Color(0xFFE8B7C8), Color(0xFF8CC6E8))))) {
-                        val state = PanelState(guards, family, checked?.let { PanelResult(it, Scanner.scan(it), "Viber") })
+                        val state = PanelState(guards, if (family) AAMA else com.example.data.Family(), checked?.let { PanelResult(it, Scanner.scan(it), from, marks = Scanner.marks(it), time = 1_790_000_000_000) }, counts, missing, phone = com.example.guard.Health.phone(runBlocking { com.example.guard.PhoneCheck.run(context) }))
                         GuardPanel(state, remember { MutableTransitionState(false).apply { targetState = true } }, left, {}, {}, {}, {}, {}, {}, {})
                     }
                 }
             }
         }
         compose.waitForIdle()
+        tapped?.let { compose.onNodeWithContentDescription(it, substring = true).performClick(); compose.waitForIdle() }
         picture(name)
     }
 
@@ -160,7 +232,7 @@ abstract class AppBase {
         start(Settings(onboarded = true, lang = lang))
         compose.waitForIdle()
         picture("$tag-home")
-        listOf("check", "protect", "help", "messages", "phone", "password", "blocked", "report", "quiz", "settings").forEach { page ->
+        listOf("check", "protect", "help", "messages", "phone", "password", "blocked", "report", "quiz", "settings", "health", "screen", "test").forEach { page ->
             model { it.target = page }
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1000)
@@ -186,8 +258,11 @@ class AppTest : AppBase() {
         picture("welcome-1")
         tap("Next")
         picture("welcome-2")
-        tap("Look around first")
-        waitFor("Wake your guard")
+        tap("Look first")
+        waitFor("Skip")
+        picture("welcome-3")
+        tap("Skip")
+        waitFor("Guard OFF")
         picture("home-empty")
         assertTrue(SettingsStore.get(context).now.onboarded)
     }
@@ -197,7 +272,7 @@ class AppTest : AppBase() {
         tap("Check")
         compose.onNode(hasSetTextAction()).performTextInput("Send me the OTP now. esewa-kyc.top")
         compose.onNode(hasText("Check it") and hasClickAction()).performClick()
-        waitFor("This looks like a scam")
+        waitFor("Looks like scam")
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor("History")
         assertEquals(Verdict.DANGER, runBlocking { KavachDatabase.get(context).dao().checks().first() }.single().verdict)
@@ -206,7 +281,7 @@ class AppTest : AppBase() {
     @Test fun aSecretCodeIsNeverWrittenDown() {
         start()
         model { it.check("Your OTP is 482913. Do not share it with anyone.") }
-        waitFor("No warning signs found")
+        waitFor("Secret code")
         runBlocking { MessageGuard.caught(context, "You won Rs 5000. Your OTP is 482913, send it to 9841234567 now", "Viber") }
         val kept = runBlocking { KavachDatabase.get(context).dao().checks().first() }.map { it.text }
         assertEquals(2, kept.size)
@@ -216,18 +291,18 @@ class AppTest : AppBase() {
     @Test fun historyOffKeepsNothing() {
         start(Settings(onboarded = true, keepHistory = false))
         model { it.check("Send me the OTP") }
-        waitFor("This looks like a scam")
+        waitFor("Looks like scam")
         assertEquals(0, runBlocking { KavachDatabase.get(context).dao().checks().first() }.size)
     }
 
     @Test fun sharedAndCopiedTextIsChecked() {
         start(Settings(), Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://khaltii.com"))
-        waitFor("This looks like a scam")
+        waitFor("Looks like scam")
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "+92 300 1234567"))
         scenario.onActivity { MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }.invoke(it, MainActivity.checkCopied(it)) }
-        waitFor("This is a foreign number")
+        waitFor("Foreign number")
         picture("result-number")
-        compose.onNodeWithText("Block this number").performScrollTo().performClick()
+        compose.onNodeWithText("Block").performScrollTo().performClick()
         waitFor("You blocked this number")
     }
 
@@ -236,7 +311,7 @@ class AppTest : AppBase() {
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         MessageGuard.caught(context, "Send me the OTP", "Viber")
         val shown = shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).allNotifications
-        assertEquals("Looks like a scam: Viber", shown.single().extras.getCharSequence("android.title").toString())
+        assertEquals("SCAM! Viber", shown.single().extras.getCharSequence("android.title").toString())
         assertEquals("Viber", KavachDatabase.get(context).dao().checks().first().single().source)
     }
 
@@ -244,11 +319,11 @@ class AppTest : AppBase() {
         start()
         model { it.target = "report" }
         waitFor("Kind of incident")
-        compose.onNodeWithText("Write my complaint").performScrollTo().performClick()
-        compose.onNodeWithText("Choose the kind of incident and tell what happened.").assertIsDisplayed()
+        compose.onNodeWithText("Write complaint").performScrollTo().performClick()
+        compose.onNodeWithText("Choose a kind and write what happened.").assertIsDisplayed()
         compose.onNodeWithText("Money taken by a scam").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Tell it in order").performScrollTo().performTextInput("They called me and I paid.")
-        compose.onNodeWithText("Write my complaint").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("What happened").performScrollTo().performTextInput("They called me and I paid.")
+        compose.onNodeWithText("Write complaint").performScrollTo().performClick()
         waitFor("Your complaint")
         compose.onNodeWithText("They called me and I paid.", substring = true).assertExists()
         picture("report-done")
@@ -259,17 +334,32 @@ class AppTest : AppBase() {
         model { it.target = "quiz" }
         waitFor("1 / 8")
         picture("quiz-question")
-        tap("Scam")
-        waitFor("Right!")
-        picture("quiz-right")
-        repeat(7) {
+        val seen = ArrayList<String>()
+        fun shown() = com.example.data.QUESTIONS.first { compose.onAllNodesWithText(it.message.en).fetchSemanticsNodes().isNotEmpty() }
+        repeat(8) { n ->
+            compose.onNodeWithText("${n + 1} / 8").assertExists()
+            val question = shown()
+            seen += question.message.en
+            // The first two are answered wrongly.
+            compose.onNodeWithText(if (question.scam == (n >= 2)) "Scam" else "Real").performScrollTo().performClick()
+            waitFor(if (n >= 2) "Right!" else "Not quite")
+            if (n == 2) picture("quiz-right")
             compose.onNodeWithText("Next").performScrollTo().performClick()
-            compose.onNodeWithText("Real").performScrollTo().performClick()
         }
-        compose.onNodeWithText("Next").performScrollTo().performClick()
-        waitFor("4 of 8")
+        assertEquals("All eight, none twice", 8, seen.toSet().size)
+        waitFor("Try them")
+        tap("Try them")
+        repeat(2) {
+            assertTrue(shown().message.en in seen.take(2))
+            compose.onNodeWithText(if (shown().scam) "Scam" else "Real").performScrollTo().performClick()
+            compose.onNodeWithText("Next").performScrollTo().performClick()
+        }
+        waitFor("6 of 8")
         picture("quiz-end")
-        assertEquals(4, SettingsStore.get(context).now.bestQuiz)
+        assertEquals(6, SettingsStore.get(context).now.bestQuiz)
+        assertEquals(5, com.example.learn.LearnStore.get(context).now.xp)
+        compose.onNodeWithText("Play again").performScrollTo().performClick()
+        waitFor("1 / 8")
     }
 
     private fun bubbleOf(service: BubbleService) = BubbleService::class.java.getDeclaredField("bubble").apply { isAccessible = true }.get(service) as View
@@ -298,7 +388,7 @@ class AppTest : AppBase() {
         idle()
         assertEquals("A scam stays until it is looked at", Verdict.DANGER, colourOf(view))
         shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(61))
-        assertEquals("Also after a minute", Verdict.DANGER, colourOf(view))
+        assertEquals("It does not stay red for good", Verdict.CLEAR, colourOf(view))
         service.onDestroy()
     }
 
@@ -341,9 +431,10 @@ class AppTest : AppBase() {
         service.onDestroy()
     }
 
-    /** The demo, five times in a row, through the same door real messages use. */
+    // The demo, five times in a row, through the same door real messages use.
     @Test fun theDemoWorksFiveTimes() {
         turnEverythingOn()
+        guardRuns(true)
         SettingsStore.get(context).update { Settings(onboarded = true) }
         val service = bubbleService()
         val bubble = bubbleOf(service)
@@ -365,21 +456,20 @@ class AppTest : AppBase() {
                 seen.forEach { it!!.javaClass.getDeclaredField("at").apply { isAccessible = true }.setLong(it, 0) }
                 sms(fake)
                 compose.waitUntil(8000) { idle(); colourOf(bubble) == Verdict.DANGER }
-                assertEquals("Run ${round + 1}: red, and nobody touched it", View.VISIBLE, bubble.visibility)
-                bubble.performClick()
-                shows("This looks like a scam")
-                compose.onNodeWithText("See why").performScrollTo().performClick()
+                // The first time the card opens by itself. After that the same scam stays quiet for half an hour: the tab is red, and a tap opens the card.
+                assertEquals("Run ${round + 1}", if (round == 0) View.GONE else View.VISIBLE, bubble.visibility)
+                if (round > 0) bubble.performClick()
+                shows("SCAM!")
+                compose.onNodeWithText("Details").performClick()
                 assertEquals(fake, shadowOf(service).nextStartedActivity.getStringExtra(Intent.EXTRA_TEXT))
                 compose.waitUntil(8000) { idle(); bubble.visibility == View.VISIBLE }
                 assertEquals(Verdict.CLEAR, colourOf(bubble))
 
                 sms(bank)
-                idle()
+                compose.waitUntil(8000) { idle(); com.example.guard.Live.now?.verdict == Verdict.CLEAR }
                 bubble.performClick() // Slides out.
                 bubble.performClick()
-                shows("Is this a scam?")
-                compose.onNodeWithText("Is this a scam?").performClick()
-                shows("No warning signs found")
+                shows("No red flags")
                 assertEquals(Verdict.CLEAR, colourOf(bubble))
                 compose.onNodeWithText("Close").performScrollTo().performClick()
                 compose.waitUntil(8000) { idle(); bubble.visibility == View.VISIBLE }
@@ -423,17 +513,18 @@ class AppTest : AppBase() {
         view.draw(canvas)
         save(bitmap, "bubble")
         view.performClick()
-        compose.waitUntil(8000) { compose.onAllNodesWithText("This looks like a scam").fetchSemanticsNodes().isNotEmpty() }
+        waitFor("SCAM!")
         assertEquals(View.GONE, view.visibility)
-        compose.onNodeWithText("Message in Viber").assertExists()
-        compose.onNodeWithText("See why").performScrollTo().performClick()
+        compose.onNodeWithText("Viber").assertExists()
+        compose.onNodeWithText("Details").performClick()
         assertEquals("Send me the OTP", shadowOf(service).nextStartedActivity.getStringExtra(Intent.EXTRA_TEXT))
-        compose.waitUntil(8000) { view.visibility == View.VISIBLE }
+        compose.waitUntil(8000) { idle(); view.visibility == View.VISIBLE }
+        guardRuns(true) // While something is missing a tap says so instead.
         view.performClick()
         view.performClick() // The first one slid it out of the edge.
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "https://khaltii.com"))
         compose.waitForIdle()
-        compose.onNodeWithText("Is this a scam?").performClick()
+        compose.onNodeWithText("Check copied").performScrollTo().performClick()
         compose.waitUntil(8000) { compose.onAllNodesWithText("What you copied").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("https://khaltii.com", runBlocking { KavachDatabase.get(context).dao().checks().first() }.single().text)
         service.onDestroy()
@@ -469,7 +560,7 @@ class AppTest : AppBase() {
             start(Settings(onboarded = true, lang = lang))
             model { it.target = "protect" }
             compose.waitForIdle()
-            compose.onNodeWithText(if (lang == Lang.EN) "Shared warnings" else "साझा चेतावनी").performScrollTo().performClick()
+            compose.onNodeWithText(if (lang == Lang.EN) "Shared warnings" else "साझा चेतावनी").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             compose.waitUntil(8000) { compose.waitForIdle(); runBlocking { Shared.reported(context) }.isNotEmpty() }
             compose.waitForIdle()
             picture("$tag-shared-on")
@@ -493,8 +584,8 @@ class AppTest : AppBase() {
         }
     }
 
-    @Test @Config(sdk = [36], qualifiers = "w411dp-h1450dp-hdpi") fun sharedReports() = sharing(Lang.EN, "Report to other Kavach users", "Yes, report", "You reported this", "en")
-    @Test @Config(sdk = [36], qualifiers = "w411dp-h1450dp-hdpi") fun sharedReportsNepali() = sharing(Lang.NE, "अरू कवच प्रयोगकर्तालाई रिपोर्ट", "हो, रिपोर्ट", "तपाईंले रिपोर्ट गर्नुभयो", "ne")
+    @Test @Config(sdk = [36], qualifiers = "w411dp-h1450dp-hdpi") fun sharedReports() = sharing(Lang.EN, "Report scam", "Yes, report", "Reported", "en")
+    @Test @Config(sdk = [36], qualifiers = "w411dp-h1450dp-hdpi") fun sharedReportsNepali() = sharing(Lang.NE, "ठगी रिपोर्ट", "हो, रिपोर्ट", "रिपोर्ट भयो", "ne")
 
     @Test fun aCodeDuringAStrangersCallCoversTheScreen() {
         ShadowSettings.setCanDrawOverlays(true)
@@ -592,10 +683,10 @@ class AppTest : AppBase() {
         turnEverythingOn()
         SettingsStore.get(context).update { Settings(onboarded = true) }
         val guard = Robolectric.buildService(MessageGuard::class.java).create().get()
-        val repeat = MessageGuard::class.java.getDeclaredMethod("isRepeat", android.service.notification.StatusBarNotification::class.java, String::class.java, Boolean::class.java).apply { isAccessible = true }
+        val repeat = MessageGuard::class.java.getDeclaredMethod("isRepeat", android.service.notification.StatusBarNotification::class.java, com.example.guard.Incoming::class.java, Boolean::class.java).apply { isAccessible = true }
         fun arrives(at: Long): Boolean {
             val notification = NotificationCompat.Builder(context, "x").setSmallIcon(R.drawable.ic_shield).setCategory("msg").setContentText("Send the OTP").setWhen(at).build()
-            return repeat.invoke(guard, android.service.notification.StatusBarNotification("com.viber.voip", "com.viber.voip", 1, null, 10_001, 0, 0, notification, android.os.Process.myUserHandle(), at), "Send the OTP", false) as Boolean
+            return repeat.invoke(guard, android.service.notification.StatusBarNotification("com.viber.voip", "com.viber.voip", 1, null, 10_001, 0, 0, notification, android.os.Process.myUserHandle(), at), com.example.guard.Incoming("Send the OTP", "", at), false) as Boolean
         }
         assertEquals(false, arrives(1))
         assertEquals("The app refreshed its notification", true, arrives(1))
@@ -612,7 +703,7 @@ class AppTest : AppBase() {
         start()
         model { it.target = "protect" }
         waitFor("How strict?")
-        compose.onNodeWithText("Balanced").performScrollTo().performClick()
+        compose.onNodeWithText("Balanced").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertTrue(SettingsStore.get(context).now.blockHidden)
     }
 
@@ -624,12 +715,13 @@ class AppTest : AppBase() {
         compose.mainClock.advanceTimeBy(1000)
         picture("family-protect")
         model { it.check("Your account will be blocked today: esewa-kyc.top") }
-        waitFor("Ask family first")
-        compose.onNodeWithText("Ask family first").performScrollTo().performClick()
-        waitFor("Wait for their answer")
+        waitFor("Ask family")
+        compose.onNodeWithText("Ask family").performScrollTo().performClick()
+        waitFor("Wait for answer")
         picture("family-wait")
         compose.onNodeWithText("Stop").performScrollTo().performClick()
         waitFor("They said stop")
+        compose.onNodeWithText("Family add garnu").assertExists()
     }
 
     @Test fun aBuildWithoutAProjectDoesNotMentionSharing() {
@@ -640,7 +732,7 @@ class AppTest : AppBase() {
         compose.onNodeWithText("Shared warnings").assertDoesNotExist()
         model { it.check("https://new-offer-nepal.com") }
         waitFor("No warning signs found")
-        compose.onNodeWithText("Report to other Kavach users").assertDoesNotExist()
+        compose.onNodeWithText("Report scam").assertDoesNotExist()
     }
 
 }
@@ -649,7 +741,12 @@ class AppTest : AppBase() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = PHONE)
 class PictureTest : AppBase() {
-    @Test fun panelOff() = panel("panel-off", Lang.EN, Guards(), family = false)
+    @Test fun panelOff() = panel("panel-off", Lang.EN, Guards(), family = false, missing = com.example.guard.Missing.now(context), counts = com.example.data.Counts())
+    @Test fun panelOffNepali() = panel("panel-off-ne", Lang.NE, Guards(), family = false, missing = com.example.guard.Missing.now(context), counts = com.example.data.Counts())
+    @Test @Config(sdk = [36], qualifiers = "w411dp-h1500dp-hdpi") fun panelShield() = panel("panel-shield", Lang.EN, Guards(messages = true, calls = true, bubble = true), tapped = "SHIELD")
+    @Test @Config(sdk = [36], qualifiers = "w411dp-h1700dp-hdpi") fun panelPhone() = panel("panel-phone", Lang.EN, Guards(messages = true, calls = true, bubble = true, screen = true, pictures = true), tapped = "PHONE")
+    @Test fun panelClear() = panel("panel-clear", Lang.EN, Guards(messages = true, calls = true, bubble = true, screen = true, pictures = true), checked = "hunxa bhana laidinu na")
+    @Test fun panelCode() = panel("panel-code", Lang.EN, Guards(messages = true, calls = true, bubble = true, screen = true, pictures = true), checked = "https://bit.ly/3xYz")
     @Test fun panelOn() = panel("panel-on", Lang.EN, Guards(messages = true, calls = true), left = false)
     @Test fun panelAnswer() = panel("panel-answer", Lang.EN, Guards(messages = true, calls = true), left = false, checked = "Your eSewa account will be blocked today. Verify: esewa-kyc.top")
     @Test fun panelNepali() = panel("panel-ne", Lang.NE, Guards(messages = true, calls = true))

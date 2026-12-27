@@ -3,7 +3,7 @@ import { GUARD } from '../brand.jsx';
 const WORDS = { danger: 'scam', careful: 'careful', clear: 'no signs' };
 const MARKS = { danger: 'M247 139 313 205M313 139 247 205', careful: 'M280 132V178M280 208V209', clear: 'M233 175 267 208 329 139' };
 
-/** A message slides into the guard, and a verdict comes out. */
+// A message slides into the guard, and a verdict comes out.
 export default function Stage({ playing, text, verdict }) {
   const preview = [...text.replace(/\s+/g, ' ')].slice(0, 13).join('');
   return (

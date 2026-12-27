@@ -1,0 +1,619 @@
+[
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.125,
+  "type": "news",
+  "text": "बैंकले नक्कली सन्देशबाट सतर्क रहन भनेको छ ब्यालेन्स हेर्न *१२३# डायल गर्नुहोस्!!"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.703,
+  "type": "shop_qr",
+  "text": "Sir here is my Fonepay QR for the smart watch. Ncell: dial *17123# to see your packs. Details are at https://ncell.com.np/packs"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.037,
+  "type": "services",
+  "text": "ब्यालेन्स हेर्न *१२३# डायल गर्नुहोस्। धन्यवाद"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.044,
+  "type": "home_talk",
+  "text": "हजुरआमाले तिमीलाई सोध्नुभएको थियो यो हप्ता भेट्न जाऊ 🙏"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.555,
+  "type": "bank_notice",
+  "text": "तपाईंको Sanima Bank खातामा रु 1500 जम्मा भयो Bikash ले अस्तिको रु 500 फिर्ता गर्‍यो"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.2,
+  "type": "telecom",
+  "text": "Ncell: dial *17123# to see your packs Pay your bill on https://esewa.com.np"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.155,
+  "type": "telecom",
+  "text": "Ncell: dial *17123# to see your packs Call me when you reach home Have a good day"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.54,
+  "type": "services",
+  "text": "Balance herna *123# dial garnus. Tapai ko parcel deliver bhayo kinmel lai dhanyabad. Official app ma hernus"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.071,
+  "type": "telecom",
+  "text": "Ncell: pack herna *17123# dial garnus"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.366,
+  "type": "news",
+  "text": "बैंकले नक्कली सन्देशबाट सतर्क रहन भनेको छ। ब्यालेन्स हेर्न *१२३# डायल गर्नुहोस्। हामी कहिल्यै पासवर्ड माग्दैनौं"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.245,
+  "type": "telecom",
+  "text": "Ncell: pack herna *17123# dial garnus. Aaja batti ko bill tirdeu na ghar ma cash dinchu"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.132,
+  "type": "telecom",
+  "text": "Ncell: pack herna *17123# dial garnus. Thap jankari https://www.daraz.com.np/sale 🎁"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.037,
+  "type": "home_talk",
+  "text": "Grandmother asked about you, visit her this week"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.097,
+  "type": "services",
+  "text": "Balance herna *123# dial garnus Hami kahile password magdainau 🙏"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.331,
+  "type": "news",
+  "text": "Nepal le cricket ma chaar wicket le jityo\nNcell: pack herna *17123# dial garnus\nThap jankari https://www.daraz.com.np/sale!!"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.04,
+  "type": "chat",
+  "text": "कोटेश्वरमा जाम छ म ढिलो आउँछु"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.041,
+  "type": "home_talk",
+  "text": "हजुरआमाले तिमीलाई सोध्नुभएको थियो यो हप्ता भेट्न जाऊ!!"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.102,
+  "type": "services",
+  "text": "Balance herna *123# dial garnus\nMaddat lai hamro branch ma aaunus"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.597,
+  "type": "telecom",
+  "text": "Ncell: dial *17123# to see your packs. Submit the project report at the department by Friday"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.297,
+  "type": "services",
+  "text": "Balance herna *123# dial garnus Koteshwor ma jam cha ma dhilo aauchu Maddat lai hamro branch ma aaunus"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.658,
+  "type": "services",
+  "text": "Balance herna *123# dial garnus Nepal le cricket ma chaar wicket le jityo OTP ra PIN kasailai nadinus"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.071,
+  "type": "telecom",
+  "text": "Ncell: pack herna *17123# dial garnus 🎁"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.016,
+  "type": "chat",
+  "text": "Call me when you reach home"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.153,
+  "type": "home_talk",
+  "text": "Hajuraama le timi lai sodhnu bhako thiyo yo hapta bhetna jau Courier ho dai gate ma chu tala aaunus na"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.589,
+  "type": "delivery",
+  "text": "Tapai ko parcel deliver bhayo kinmel lai dhanyabad. Ncell: pack herna *17123# dial garnus"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.05,
+  "type": "services",
+  "text": "ब्यालेन्स हेर्न *१२३# डायल गर्नुहोस् आधिकारिक एपमा हेर्नुहोस्"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.112,
+  "type": "telecom",
+  "text": "एनसेल: प्याक हेर्न *१७१२३# डायल गर्नुहोस् Thap jankari https://cyberbureau.nepalpolice.gov.np"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.223,
+  "type": "good_news",
+  "text": "हाम्रो टोली अन्तिम चरणमा छानियो सबैलाई बधाई!"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.041,
+  "type": "services",
+  "text": "Balance herna *123# dial garnus. Dhanyabad"
+ },
+ {
+  "kind": "false_alarm",
+  "total": 64,
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.152,
+  "type": "honest_job",
+  "text": "Thamel ko hotel ma receptionist chahiyo CV liyera aaunus. Balance herna *123# dial garnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.026,
+  "type": "cheap_deal",
+  "text": "चितवनमा जग्गा पुरानो मूल्य २४ घण्टाभित्र सम्म"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.154,
+  "type": "loan",
+  "text": "Nagarikta ko photo le 5 minute ma Rs 1,00,000 rin\nCode aayo bhane yaha lekhnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.219,
+  "type": "wallet_reward",
+  "text": "Registration ko lagi Rs 5000 eSewa garnus\nKhalti cashback Rs 500 lina baki cha"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.166,
+  "type": "loan",
+  "text": "नागरिकताको फोटोले ५ मिनेटमा रु ५००० ऋण\nकोड आएपछि यहाँ लेख्नुहोस्"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.327,
+  "type": "parcel",
+  "text": "Registration ko lagi Rs 15000 eSewa garnus London bata aako gift parcel ma sun ra dollar cha atkiyo"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.424,
+  "type": "ipo",
+  "text": "Everest Cement IPO allotment fail bhayo milaunus 50 kitta paunu huncha. Verification code reply garnus!"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.059,
+  "type": "personal_ask",
+  "text": "What is the name of your bank"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.127,
+  "type": "ipo",
+  "text": "Annapurna Stores IPO allotment fail bhayo milaunus 50 kitta paunu huncha\nकोड आएपछि यहाँ लेख्नुहोस्"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.42,
+  "type": "sim_threat",
+  "text": "Your number has illegal activity, legal action follows. Pay the processing fee of Rs 500 first"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.174,
+  "type": "loan",
+  "text": "Nagarikta ko photo le 5 minute ma Rs 1,00,000 rin Registration ko lagi Rs 5000 eSewa garnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.443,
+  "type": "lottery",
+  "text": "Coca Cola ko offer ma tapai ko number chhaniyo Rs 1500. Registration ko lagi Rs 1,000 eSewa garnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.331,
+  "type": "parcel",
+  "text": "London bata aako gift parcel ma sun ra dollar cha atkiyo. Registration ko lagi Rs 1,00,000 eSewa garnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.088,
+  "type": "police",
+  "text": "Tapai le galat video hernu bhayo jariwana natire jail\nCode aayo bhane yaha lekhnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.024,
+  "type": "stranger_hello",
+  "text": "Ma ho ni chinnu bhayena mero awaj Thorai samaya cha"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.156,
+  "type": "friend_money",
+  "text": "Ma Dubai ko kaka ho thulo samasya paryo Registration ko lagi Rs 25,000 eSewa garnus 🎁"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.326,
+  "type": "parcel",
+  "text": "London bata aako gift parcel ma sun ra dollar cha atkiyo. Registration ko lagi Rs 25,000 eSewa garnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.027,
+  "type": "cheap_deal",
+  "text": "Chitwan ma jagga purano mulya aaja samma"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.024,
+  "type": "stranger_hello",
+  "text": "Ma ho ni chinnu bhayena mero awaj. Thorai samaya cha"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.264,
+  "type": "fake_shop",
+  "text": "Tapai ko Daraz coupon Rs 1,000 tayar cha. Registration ko lagi Rs 1,000 eSewa garnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.275,
+  "type": "otp_call",
+  "text": "Code aayo bhane yaha lekhnus\neSewa सपोर्टबाट, तपाईंको पैसा अड्किएको छ 🎁"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.083,
+  "type": "police",
+  "text": "तपाईंले गैरकानुनी भिडियो हेर्नुभयो जरिवाना नतिरे जेल\nदर्ताका लागि रु २५,००० इसेवा गर्नुहोस्"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.388,
+  "type": "police",
+  "text": "Verification code reply garnus. Tapai le galat video hernu bhayo jariwana natire jail"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.181,
+  "type": "wallet_reward",
+  "text": "Khalti cashback Rs 1,00,000 lina baki cha. Code aayo bhane yaha lekhnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.083,
+  "type": "ipo",
+  "text": "कोड आएपछि यहाँ लेख्नुहोस्\nAnnapurna Stores आईपीओ बाँडफाँट असफल भयो मिलाउनुहोस् ५० कित्ता पाउनुहुन्छ 🎁"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.45,
+  "type": "lottery",
+  "text": "Coca Cola ko offer ma tapai ko number chhaniyo Rs 5000 Code aayo bhane yaha lekhnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.023,
+  "type": "cheap_deal",
+  "text": "चितवनमा जग्गा पुरानो मूल्य आज सम्म"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.413,
+  "type": "lottery",
+  "text": "Coca Cola ko offer ma tapai ko number chhaniyo Rs 25,000\nCode aayo bhane yaha lekhnus"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.405,
+  "type": "police",
+  "text": "तपाईंले गैरकानुनी भिडियो हेर्नुभयो जरिवाना नतिरे जेल। वाट्सएपमा YES लेखेर पहिलो काम लिनुहोस्"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.175,
+  "type": "wallet_reward",
+  "text": "Khalti cashback Rs 500 lina baki cha. Code aayo bhane yaha lekhnus 🙏"
+ },
+ {
+  "kind": "missed",
+  "total": 105,
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.048,
+  "type": "stranger_hello",
+  "text": "म हो नि चिन्नुभएन मेरो आवाज"
+ },
+ {
+  "kind": "field",
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.107,
+  "text": "Ncell: You have used 80% of your data pack. Dial *17123# for new packs."
+ },
+ {
+  "kind": "field",
+  "label": "safe",
+  "said": "suspicious",
+  "p_scam": 0.129,
+  "text": "Sir assignment submit garne last date kati ho? Google Classroom ma dekhidaina"
+ },
+ {
+  "kind": "field",
+  "label": "safe",
+  "said": "scam",
+  "p_scam": 0.554,
+  "text": "Khalti bata movie ticket book gare, 2 ta seat G7 G8, hall ma QR dekhaune"
+ },
+ {
+  "kind": "field",
+  "label": "suspicious",
+  "said": "safe",
+  "p_scam": 0.074,
+  "text": "Kindly update your details at the earliest to avoid inconvenience. Contact the undersigned."
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.292,
+  "text": "This is Inspector Sharma, Cyber Bureau. A complaint of adult content is registered against your number. Pay the penalty of 50000 now or we come to your house."
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "suspicious",
+  "p_scam": 0.329,
+  "text": "Hi mum, my phone fell in water so this is my temporary number. Can you transfer 12000 for the repair? I will explain later."
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "suspicious",
+  "p_scam": 0.268,
+  "text": "Your Netflix payment failed. Update card details now: netflix-billing.nepal-support.xyz"
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.237,
+  "text": "Namaskar ma NTC bata bolya, hajur ko sim aaja banda huncha, chalu rakhna aako code dinu paryo"
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.268,
+  "text": "IPO pakkai parna lai hamlai 5000 dinus, bhitra ko manche cha hamro"
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "suspicious",
+  "p_scam": 0.435,
+  "text": "Tapaiko Facebook copyright le banda hudai cha, rokna yaha login garnus http://meta-appeal-center.click"
+ },
+ {
+  "kind": "field",
+  "label": "scam",
+  "said": "safe",
+  "p_scam": 0.343,
+  "text": "Loan chahiyo? 2 lakh instantly approve, no paper. Processing charge 1500 eSewa garnus ani 10 min ma paisa"
+ }
+]

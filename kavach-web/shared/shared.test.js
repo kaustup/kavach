@@ -29,6 +29,22 @@ test('fake twins are caught', () => {
   }
 });
 
+test('the look-alikes from the brief are red', () => {
+  for (const link of ['sdaraxz.com', 'daraz-login.xyz', 'https://daraz.com.evil.xyz', 'khalti-bonus.top', 'khaltii.com', 'esewa-reward.xyz', 'https://esewa.com.np.evil.com', 'facebook-login-verify.xyz', 'https://facebook.com.evil.net', 'Claim now khalti-bonus[.]top', 'hxxps://esewa-reward.xyz']) {
+    assert.equal(scan(link).verdict, 'danger', `${link} ${JSON.stringify(titles(link))}`);
+  }
+});
+
+test('the background addresses of real companies are never a copy', () => {
+  for (const link of ['connect.facebook.net', 'api.whatsapp.net', 'firebaselogging.googleapis.com', 'scontent.fktm1-1.fna.fbcdn.net', 'fonts.gstatic.com', 'lh3.googleusercontent.com', 'i.ytimg.com', 'www.youtube.com', 'www.daraz.com.np', 'daraz.pk', 'khalti.com', 'esewa.com.np', 'web.whatsapp.com', 'cdninstagram.com']) {
+    assert.deepEqual(titles(link), [], link);
+  }
+});
+
+test('news and warnings about scams are no scam', () => {
+  for (const text of ['Police arrested two men for a lottery scam in Butwal.', 'Khalti: Never share your OTP or MPIN with anyone.']) assert.equal(scan(text).verdict, 'clear', text);
+});
+
 test('ordinary links stay quiet', () => {
   for (const link of ['https://www.wikipedia.org', 'https://ku.edu.np/admissions', 'https://ekantipur.com/news/2026', 'github.com/nodejs/node', 'https://kathmandupost.com/national']) {
     assert.equal(scan(link).verdict, 'clear', link);
@@ -98,7 +114,7 @@ test('number ratings follow the reports', () => {
   assert.equal(rateNumber('mobile', 3).verdict, 'danger');
 });
 
-/* The same cases are in SharedTest.kt in the app. */
+// The same cases are in SharedTest.kt in the app.
 const reportable = (text) => scan(text).subjects.map((s) => s.value);
 
 test('the website and the app report the same thing with the same code', async () => {
@@ -117,4 +133,12 @@ test('reports alone say be careful, together with the rules they say scam', () =
   assert.equal(withPeople(scan('https://new-offer-nepal.com'), 99).verdict, 'careful');
   assert.equal(withPeople(scan('https://bit.ly/3xYz'), 3).verdict, 'danger');
   assert.equal(withPeople(scan('https://new-offer-nepal.com'), 0).verdict, 'clear');
+});
+
+test('the demo checkout is judged by the real scanner', async () => {
+  const { checkPage, receiptNumber, PLANS } = await import('./plus.js');
+  assert.equal(checkPage('real').verdict, 'clear');
+  assert.equal(checkPage('fake').verdict, 'danger');
+  assert.match(receiptNumber(), /^DEMO-[0-9A-F]{8}$/);
+  assert.ok(Object.values(PLANS).every((plan) => plan.gets.length <= 3));
 });

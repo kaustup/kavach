@@ -33,7 +33,7 @@ import java.time.Duration
 
 private const val SAYS = "Kavach. Shanka lagyo? Check gara."
 
-/** The sheet of paper at the start. */
+// The sheet of paper at the start.
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
@@ -51,7 +51,7 @@ class OpeningTest : AppBase() {
         return bitmap
     }
 
-    /** How many milliseconds the sheet lies there. [each] sees every frame. */
+    // How many milliseconds the sheet lies there. [each] sees every frame.
     private fun time(each: (Int) -> Unit = {}): Int {
         var frame = 0
         while (lying()) {
@@ -77,7 +77,7 @@ class OpeningTest : AppBase() {
     @Test fun thePaperTurnsAndHomeIsUnderIt() {
         val took = film("normal", Settings(onboarded = true))
         assertTrue("$took ms", took in 800..1200)
-        compose.onNodeWithText("Wake your guard").assertIsDisplayed()
+        compose.onNodeWithText("Guard OFF").assertIsDisplayed()
     }
 
     @Test fun theVeryFirstStartShowsWhatIsReallyOn() {
@@ -96,7 +96,9 @@ class OpeningTest : AppBase() {
         start()
         compose.mainClock.advanceTimeBy(5000)
         compose.waitForIdle()
-        assertTrue(after.sameAs(shot()))
+        val plain = shot()
+        save(after, "home-after-paper"); save(plain, "home-plain")
+        assertTrue("The two pictures are in build/screens", after.sameAs(plain))
     }
 
     @Test fun aTapTakesThePaperAway() {
@@ -124,7 +126,7 @@ class OpeningTest : AppBase() {
     }
 }
 
-/** The paper tab at the side of the screen. */
+// The paper tab at the side of the screen.
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
@@ -137,13 +139,14 @@ class TabTest : AppBase() {
     private fun field(name: String) = BubbleService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
     private fun pass(millis: Long) = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
     private fun dp(px: Int) = px / context.resources.displayMetrics.density
-    /** How much of the tab is on the screen, in dp. */
+    // How much of the tab is on the screen, in dp.
     private fun seen() = dp(minOf(at.x + at.width, wide) - maxOf(at.x, 0))
     private fun touch(action: Int, x: Float, y: Float) = MotionEvent.obtain(0, 0, action, x, y, 0).let { tab.dispatchTouchEvent(it) }
     private fun tap() { touch(MotionEvent.ACTION_DOWN, at.x + 20f, at.y + 40f); touch(MotionEvent.ACTION_UP, at.x + 20f, at.y + 40f) }
 
     private fun begin() {
         ShadowSettings.setCanDrawOverlays(true)
+        turnEverythingOn(); guardRuns(true)
         SettingsStore.get(context).update { Settings(onboarded = true, bubble = true) }
         context.getSharedPreferences("bubble", Context.MODE_PRIVATE).edit().clear().commit()
         service = Robolectric.buildService(BubbleService::class.java).create().get()
@@ -151,14 +154,14 @@ class TabTest : AppBase() {
 
     @Test fun itTucksItselfAwayAndComesOutWhenTapped() {
         begin()
-        assertEquals(70f, seen(), 1f)
+        assertEquals(54f, seen(), 1f)
         pass(3500)
-        assertEquals("Only a strip is left", 36f, seen(), 1f)
+        assertEquals("Only a strip is left", 30f, seen(), 1f)
         tap(); pass(400)
-        assertEquals("The first tap slides it out", 70f, seen(), 1f)
+        assertEquals("The first tap slides it out", 54f, seen(), 1f)
         assertEquals(null, field("panel"))
         pass(3500)
-        assertEquals("And back again by itself", 36f, seen(), 1f)
+        assertEquals("And back again by itself", 30f, seen(), 1f)
         tap(); pass(400); tap()
         assertTrue("The second tap opens the panel", field("panel") != null)
         service.onDestroy()
@@ -175,25 +178,26 @@ class TabTest : AppBase() {
         service.onDestroy()
     }
 
-    @Test fun aScamSlidesItOutAndItStaysOut() {
+    @Test fun aScamSlidesItOutAndItGoesAwayByItself() {
         begin()
         pass(4000)
         BubbleService.alarm(Newest("Send me the OTP", "Viber")); pass(400)
-        assertEquals(70f, seen(), 1f)
-        pass(10 * 60_000)
-        assertEquals("Still out after ten minutes", 70f, seen(), 1f)
+        assertEquals(54f, seen(), 1f)
+        pass(20_000)
+        assertEquals("Still out while it is new", 54f, seen(), 1f)
+        pass(12_000)
+        assertEquals("Not stuck there for good", 30f, seen(), 1f)
+        BubbleService.alarm(Newest("Send me the OTP", "Viber")); pass(400)
         tap()
-        assertTrue("One tap opens it", field("panel") != null)
+        waitFor("SCAM!")
         service.onDestroy()
     }
 
-    @Test fun carefulComesOutForAMomentOnly() {
+    @Test fun oneWeakSignDoesNotMoveIt() {
         begin()
         pass(4000)
         BubbleService.alarm(Newest("x", "Viber", verdict = Verdict.CAREFUL)); pass(400)
-        assertEquals(70f, seen(), 1f)
-        pass(3500)
-        assertEquals(36f, seen(), 1f)
+        assertEquals("One sign alone does not move it", 30f, seen(), 1f)
         service.onDestroy()
     }
 
@@ -205,11 +209,12 @@ class TabTest : AppBase() {
         touch(MotionEvent.ACTION_MOVE, 90f, 700f)
         touch(MotionEvent.ACTION_UP, 90f, 700f); pass(5000)
         assertEquals(0, at.x)
-        assertEquals(70f, seen(), 1f)
+        assertEquals(54f, seen(), 1f)
         service.onDestroy()
     }
 
-    /** Films the real tab for the proof video. Each frame is the tab and where it is on the screen. */
+    // Films the real tab for the proof video. Each frame is the tab and where it is on the
+    // screen.
     @Test fun film() {
         val folder = File("build/frames/tab").apply { deleteRecursively(); mkdirs() }
         val log = StringBuilder()
@@ -246,13 +251,7 @@ class TabTest : AppBase() {
         roll(1800, "Scam message: red, X, one vibration, stays out")
         File(folder, "log.csv").writeText(log.toString())
         tap()
-        compose.waitUntil(8000) { compose.onAllNodesWithText("This looks like a scam").fetchSemanticsNodes().isNotEmpty() }
-        compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
-        val panel = field("panel") as View
-        panel.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY))
-        val bitmap = Bitmap.createBitmap(maxOf(panel.width, 1), maxOf(panel.height, 1), Bitmap.Config.ARGB_8888)
-        panel.draw(Canvas(bitmap))
-        save(bitmap, "../frames/tab/panel")
+        waitFor("SCAM!")
         service.onDestroy()
     }
 }

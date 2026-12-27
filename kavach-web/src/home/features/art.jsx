@@ -1,8 +1,8 @@
 import { GUARD } from '../brand.jsx';
 import './art.css';
 
-/* Card artwork. Every scene is drawn in the card's own 428 x 573 box, so it scales with the card.
-   Loops are paused at a good-looking frame and run while the card is hovered or focused. */
+// Card artwork. Every scene is drawn in the card's own 428 x 573 box, so it scales with the
+// card. Loops are paused at a good-looking frame and run while the card is hovered or focused.
 
 function Scene({ children }) {
   return (
@@ -12,7 +12,7 @@ function Scene({ children }) {
   );
 }
 
-/** The guard with its check drawn, centred on x, y. */
+// The guard with its check drawn, centred on x, y.
 function Badge({ x, y, size, className = '', tone = 'ink', mark = 'on-ink' }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size / 84})`}>
@@ -35,7 +35,7 @@ function Cross({ x, y, size, className = '' }) {
   );
 }
 
-/** A fake KYC text, caught. */
+// A fake KYC text, caught.
 export function ScanArt() {
   return (
     <Scene>
@@ -54,7 +54,7 @@ export function ScanArt() {
   );
 }
 
-/** An unknown caller, with reports. */
+// An unknown caller, with reports.
 export function CallArt() {
   return (
     <Scene>
@@ -83,7 +83,7 @@ export function CallArt() {
   );
 }
 
-/** A complaint, written up. */
+// A complaint, written up.
 export function ReportArt() {
   return (
     <Scene>
@@ -104,7 +104,7 @@ export function ReportArt() {
 
 const habits = ['Password not leaked', 'Two-step login on', 'SMS access checked'];
 
-/** The safety checklist ticking itself off. */
+// The safety checklist ticking itself off.
 export function SafetyArt() {
   return (
     <Scene>
@@ -135,7 +135,7 @@ export function SafetyArt() {
 
 const scams = ['Your KYC expired', 'You won a prize', 'Send me the OTP', 'Easy money at home'];
 
-/** The kinds of scam the checker knows, on a reel. */
+// The kinds of scam the checker knows, on a reel.
 export function KnownArt() {
   return (
     <Scene>

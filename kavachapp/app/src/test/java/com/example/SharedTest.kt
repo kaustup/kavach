@@ -28,13 +28,15 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 
-/** A tiny stand-in for Supabase that remembers what the app sent. */
+// A tiny stand-in for Supabase that remembers what the app sent.
 class FakeServer : AutoCloseable {
     class Request(val line: String, val headers: Map<String, String>, val body: String)
 
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val address = "http://127.0.0.1:${socket.localPort}"
     val requests = java.util.concurrent.CopyOnWriteArrayList<Request>()
+    // More lines for the head of every answer.
+    @Volatile var extra = ""
     @Volatile var answer: (Request) -> Pair<Int, String> = { 200 to "{}" }
 
     init {
@@ -47,7 +49,7 @@ class FakeServer : AutoCloseable {
                     val body = CharArray(headers["content-length"]?.toInt() ?: 0).also { var at = 0; while (at < it.size) at += input.read(it, at, it.size - at) }
                     val request = Request(line, headers, String(body)).also(requests::add)
                     val (code, text) = answer(request)
-                    client.getOutputStream().write("HTTP/1.1 $code X\r\nContent-Length: ${text.toByteArray().size}\r\nConnection: close\r\n\r\n$text".toByteArray())
+                    client.getOutputStream().write("HTTP/1.1 $code X\r\nContent-Length: ${text.toByteArray().size}\r\nConnection: close\r\n$extra\r\n$text".toByteArray())
                 }
             }
         }
@@ -83,7 +85,7 @@ class SharedTest {
         // The same value is checked in supabase/test.mjs.
         assertEquals("84c1495fb6dfece1dd607e4955dd3c702e1c49bde57e69284897c9f87a28d21e", Subject.number(PhoneNumber.parse("९८४१२३४५६७")!!)!!.code)
         val sql = File("../supabase/shared-reports.sql").readText()
-        listOf("public.kavach_report(p_hash text, p_kind text)", "public.kavach_scams()", "'kavach:' || p_kind || ':' || p_value").forEach { assertTrue(it, it in sql) }
+        listOf("public.kavach_report(p_hash text, p_kind text, p_category text default null)", "public.kavach_scams()", "'kavach:' || p_kind || ':' || p_value").forEach { assertTrue(it, it in sql) }
     }
 
     @Test fun `the same scam always gives the same thing to report`() {

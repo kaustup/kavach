@@ -8,7 +8,8 @@ import com.example.data.Lang
 import com.example.data.T
 import java.util.Locale
 
-/** Says [words] aloud once, with the phone's own voice. In English when the phone has no Nepali voice. */
+// Says [words] aloud once, with the phone's own voice. In English when the phone has no Nepali
+// voice.
 class Voice(context: Context, private val lang: Lang, private val words: T) {
     private val main = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null

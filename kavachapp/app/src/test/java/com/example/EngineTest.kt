@@ -11,7 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Holds the engine on the phone against the answers of the team's original, recorded by engine-answers.cjs. */
+// Holds the engine on the phone against the answers of the team's original, recorded by
+// engine-answers.cjs.
 class EngineTest {
     private val answers = javaClass.getResource("/engine-answers.tsv")!!.readText().lines().filter { it.isNotEmpty() }.map { it.split('\t') }
 

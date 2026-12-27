@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +53,7 @@ import com.example.data.QUESTIONS
 import com.example.data.Verdict
 import com.example.data.ne
 
-/** Checks what was copied, or says that nothing was. */
+// Checks what was copied, or says that nothing was.
 @Composable
 fun rememberPaste(model: KavachModel): () -> Unit {
     val context = LocalContext.current
@@ -69,43 +70,49 @@ fun Home(model: KavachModel, open: (String) -> Unit) {
     val guards = model.guards
     val paste = rememberPaste(model)
     val picture = rememberPicturePicker(model)
-    val qr = rememberQrScanner(model)
 
     Page(tabs = true) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SmallGuard(Mood.TICK, 34.dp, fill = LocalTone.current.text, face = LocalTone.current.surface)
-            Text(t("Kavach", "कवच"), Modifier.weight(1f).padding(start = 9.dp), style = Type.head)
+            // With large letters on a small phone the name gets smaller before it would break.
+            androidx.compose.foundation.text.BasicText(
+                t("Kavach", "कवच"), Modifier.weight(1f).padding(start = 9.dp, end = 4.dp), Type.head.copy(color = LocalTone.current.text), maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp), Type.head.fontSize),
+            )
             LanguageSwitch(settings.lang) { lang -> model.settings.update { it.copy(lang = lang) } }
-            RoundButton(Glyph.SETTINGS, t("Settings", "सेटिङ"), { open("settings") }, Modifier.padding(start = 8.dp), CardTone.surface)
+            SkinButton(Modifier.padding(start = 6.dp))
+            RoundButton(Glyph.SETTINGS, t("Settings", "सेटिङ"), { open("settings") }, Modifier.padding(start = 6.dp), CardTone.surface)
         }
 
-        Surface(Night) {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Ink).heightIn(min = 440.dp), contentAlignment = Alignment.Center) {
+        SafeCard(open, Modifier.arrive(0))
+
+        Surface(Hero) {
+            Box(Modifier.arrive(1).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(LocalTone.current.surface).heightIn(min = 440.dp), contentAlignment = Alignment.Center) {
                 RibbonScene(Modifier.matchParentSize())
                 Column(Modifier.widthIn(max = 300.dp).padding(vertical = 76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Guard(if (guards.all) Mood.CALM else if (guards.on > 0) Mood.WORRIED else Mood.ASLEEP, 92.dp)
                     Text(
-                        if (guards.all) t("Your guard is up", "तपाईंको रक्षक जागै छ") else if (guards.on > 0) t("Almost covered", "लगभग सुरक्षित") else t("Wake your guard", "रक्षकलाई जगाउनुहोस्"),
+                        if (guards.all) t("Guard ON", "रक्षक चालु") else if (guards.on > 0) t("Almost ready", "लगभग तयार") else t("Guard OFF", "रक्षक बन्द"),
                         Modifier.semantics { heading() }, style = Type.huge, textAlign = TextAlign.Center,
                     )
-                    if (guards.all) Pill(t("Check what I copied", "कपी गरेको जाँच्नुहोस्"), paste, glyph = Glyph.PASTE)
+                    if (guards.all) Pill(t("Check copied", "कपी जाँच्ने"), paste, glyph = Glyph.PASTE)
                     else {
-                        Pill(t("Turn on protection", "सुरक्षा चालु गर्नुहोस्"), { open("protect") }, glyph = Glyph.SHIELD)
-                        Pill(t("Check what I copied", "कपी गरेको जाँच्नुहोस्"), paste, quiet = true)
+                        Pill(t("Turn ON", "चालु गर्ने"), { open("protect") }, glyph = Glyph.POWER)
+                        Pill(t("Check copied", "कपी जाँच्ने"), paste, glyph = Glyph.PASTE, quiet = true)
                     }
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Quick(Glyph.CHECK, t("Message", "सन्देश"), Sky, Modifier.weight(1f)) { open("check") }
-            Quick(Glyph.PICTURE, t("Screenshot", "स्क्रिनसट"), Butter, Modifier.weight(1f), picture)
-            Quick(Glyph.QR, t("QR code", "QR कोड"), Coral, Modifier.weight(1f), qr)
+        Row(Modifier.arrive(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Quick(Glyph.MAIL, t("Message", "सन्देश"), SoftSafe, Modifier.weight(1f)) { open("check") }
+            Quick(Glyph.UPLOAD, t("Screenshot", "स्क्रिनसट"), SoftWarn, Modifier.weight(1f), picture)
+            Quick(Glyph.QR, t("QR code", "QR कोड"), SoftNavy, Modifier.weight(1f)) { open("qr") }
         }
 
-        Panel {
+        Panel(modifier = Modifier.arrive(3)) {
             val caught = checks.count { it.verdict == Verdict.DANGER }
-            Text(t("Your last checks", "पछिल्ला जाँच"), style = Type.head)
+            Text(t("Last checks", "पछिल्ला जाँच"), style = Type.head)
             Gap(16.dp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (row in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -113,9 +120,9 @@ fun Home(model: KavachModel, open: (String) -> Unit) {
                         val check = checks.getOrNull(row * 8 + i)
                         Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(30)).background(check?.verdict?.tone?.surface ?: LocalTone.current.well), contentAlignment = Alignment.Center) {
                             when (check?.verdict) {
-                                Verdict.DANGER -> GlyphIcon(Glyph.CLOSE, 20.dp, Ink)
-                                Verdict.CLEAR -> GlyphIcon(Glyph.TICK, 20.dp, Ink)
-                                Verdict.CAREFUL -> Text("!", style = Type.lead, color = Ink)
+                                Verdict.DANGER -> GlyphIcon(Glyph.CLOSE, 20.dp, Danger.text)
+                                Verdict.CLEAR -> GlyphIcon(Glyph.TICK, 20.dp, Safe.text)
+                                Verdict.CAREFUL -> Text("!", style = Type.lead, color = Warn.text)
                                 null -> {}
                             }
                         }
@@ -124,33 +131,43 @@ fun Home(model: KavachModel, open: (String) -> Unit) {
             }
             Gap(14.dp)
             Text(
-                if (checks.isEmpty()) t("Nothing yet. Each check fills one square.", "अहिलेसम्म केही छैन। हरेक जाँचले एउटा कोठा भर्छ।")
-                else t("${checks.size} checked, $caught looked like scams.", "${checks.size.ne} जाँच, ${caught.ne} ठगी जस्तो देखियो।"),
+                if (checks.isEmpty()) t("No checks yet", "अझै जाँच छैन")
+                else t("${checks.size} checked, $caught scams", "${checks.size.ne} जाँच, ${caught.ne} ठगी"),
                 style = Type.small, color = LocalTone.current.quiet,
             )
         }
 
-        Panel(Coral, onClick = { open("help") }) {
+        Panel(SoftDanger, Modifier.arrive(4), onClick = { open("help") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(t("Already scammed?", "ठगीमा परिसक्नुभयो?"), style = Type.title)
-                    Text(t("What to do in the next 10 minutes.", "अबको १० मिनेटमा के गर्ने।"), style = Type.body)
+                    Text(t("Scammed?", "ठगिनुभयो?"), style = Type.title)
+                    Text(t("Do this now", "अहिले यो गर्नुहोस्"), style = Type.body)
                 }
-                Guard(Mood.WORRIED, 78.dp, fill = Paper)
+                Guard(Mood.WORRIED, 78.dp)
             }
         }
 
-        Panel(Blue, onClick = { open("quiz") }) {
+        Panel(Safe, Modifier.arrive(5), onClick = { open("quiz") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(t("Scam or real?", "ठगी कि साँचो?"), style = Type.title)
                     Text(
-                        if (settings.bestQuiz > 0) t("Your best: ${settings.bestQuiz} of ${QUESTIONS.size}.", "तपाईंको उत्कृष्ट: ${QUESTIONS.size.ne} मा ${settings.bestQuiz.ne}।")
-                        else t("${QUESTIONS.size} messages. Can you tell?", "${QUESTIONS.size.ne} सन्देश। चिन्न सक्नुहुन्छ?"),
+                        if (settings.bestQuiz > 0) t("Best: ${settings.bestQuiz}/${QUESTIONS.size}", "उत्कृष्ट: ${settings.bestQuiz.ne}/${QUESTIONS.size.ne}")
+                        else t("Play ${QUESTIONS.size} questions", "${QUESTIONS.size.ne} प्रश्न खेल्नुहोस्"),
                         style = Type.body,
                     )
                 }
-                Guard(Mood.WARN, 78.dp, fill = ButterYellow)
+                Guard(Mood.WARN, 78.dp, fill = Amber, face = Ink)
+            }
+        }
+
+        Panel(SoftNavy, Modifier.arrive(6), onClick = { open("plus") }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(t("Kavach Plus", "कवच प्लस"), style = Type.title)
+                    Text(t("Demo, safety stays free", "डेमो, सुरक्षा निःशुल्क"), style = Type.body)
+                }
+                GlyphIcon(Glyph.STAR, 46.dp)
             }
         }
     }
@@ -158,9 +175,9 @@ fun Home(model: KavachModel, open: (String) -> Unit) {
 
 @Composable
 private fun Quick(glyph: Glyph, label: String, tone: Tone, modifier: Modifier, onClick: () -> Unit) {
-    Panel(tone, modifier, onClick, 14.dp) {
-        GlyphIcon(glyph, 27.dp)
-        Gap(18.dp)
+    Panel(tone, modifier, onClick, 16.dp) {
+        GlyphIcon(glyph, 28.dp)
+        Gap(20.dp)
         BasicText(label, style = Type.strong.copy(color = tone.text), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 16.sp, stepSize = .5.sp))
     }
 }
@@ -184,20 +201,25 @@ fun LanguageSwitch(lang: Lang, onChange: (Lang) -> Unit) {
     }
 }
 
-/** The first start: language, what Kavach does, and turning it on. */
+private const val LOGIN = 3
+
+// The first start: language, the login, what Kavach does, and turning it on.
 @Composable
 fun Welcome(model: KavachModel) {
     val settings by model.settings.flow.collectAsStateWithLifecycle()
     var step by rememberSaveable { mutableIntStateOf(0) }
+    var after by rememberSaveable { mutableStateOf<String?>(null) }
     val done = { model.settings.update { it.copy(onboarded = true) } }
+    if (step == LOGIN) return SignInFirst(model) { step = 1 }
 
-    Surface(Night) {
-        Box(Modifier.fillMaxSize().background(Ink)) {
+    BarIcons(true)
+    Surface(Hero) {
+        Box(Modifier.fillMaxSize().background(LocalTone.current.surface)) {
             RibbonScene(Modifier.fillMaxWidth().aspectRatio(if (step == 0) .82f else 1.5f))
             AnimatedContent(step, transitionSpec = { (slideInHorizontally { it / 6 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 6 } + fadeOut()) }, label = "step") { now ->
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().then(if (now == 0) Modifier else Modifier.flip(now))) {
                     Box(Modifier.fillMaxWidth().aspectRatio(if (now == 0) .82f else 1.5f), contentAlignment = Alignment.Center) {
-                        Guard(listOf(Mood.ASLEEP, Mood.CALM)[now], if (now == 0) 150.dp else 104.dp)
+                        Guard(if (now == 0) Mood.ASLEEP else Mood.CALM, if (now == 0) 150.dp else 104.dp)
                     }
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(top = 22.dp),
@@ -205,24 +227,30 @@ fun Welcome(model: KavachModel) {
                     ) {
                         if (now == 0) {
                             Text(t("Shanka lagyo? Check gara.", "शंका लाग्यो? चेक गर।"), Modifier.semantics { heading() }, style = Type.huge)
-                            Text(t("Something feels off? Kavach spots the scams going around in Nepal, before you tap.", "नेपालमा हुने ठगी, तपाईंले थिच्नुअघि नै कवचले चिन्छ।"), style = Type.lead, color = LocalTone.current.quiet)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(t("Spots scams before you tap.", "थिच्नुअघि नै ठगी चिन्छ।"), style = Type.lead, color = LocalTone.current.quiet)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Lang.entries.forEach { lang ->
-                                    Pill(if (lang == Lang.EN) "English" else "नेपाली", { model.settings.update { it.copy(lang = lang) } }, Modifier.weight(1f), quiet = settings.lang != lang, glyph = Glyph.TICK.takeIf { settings.lang == lang })
+                                    Pill(if (lang == Lang.EN) "English" else "नेपाली", { model.settings.update { it.copy(lang = lang) } }, Modifier.weight(1f), quiet = settings.lang != lang, glyph = Glyph.TICK.takeIf { settings.lang == lang }, narrow = true)
                                 }
                             }
                             Gap(2.dp)
-                            Pill(t("Next", "अर्को"), { step = 1 }, Modifier.fillMaxWidth())
+                            Pill(t("Next", "अर्को"), { step = if (com.example.data.Shared.available && !settings.asked) LOGIN else 1 }, Modifier.fillMaxWidth(), glyph = Glyph.ARROW)
+                        } else if (now == 2) {
+                            Text(t("Who helps you?", "कसले मद्दत गर्छ?"), Modifier.semantics { heading() }, style = Type.title)
+                            Text(t("Family, one tap away.", "परिवार, एक थिचाइमै।"), style = Type.lead, color = LocalTone.current.quiet)
+                            Text(t("Saved on this phone only", "यो फोनमा मात्र"), style = Type.body, color = LocalTone.current.quiet)
+                            Pill(t("Family add garnu", "परिवार थप्नुहोस्"), { done(); model.begin = "family/add"; model.target = "family" }, Modifier.fillMaxWidth(), Glyph.PLUS)
+                            Pill(t("Skip", "पछि"), { done(); model.target = after }, Modifier.fillMaxWidth(), quiet = true, glyph = Glyph.ARROW)
                         } else {
-                            Text(t("Three ways it helps", "तीन तरिकाले मद्दत"), Modifier.semantics { heading() }, style = Type.title)
+                            Text(t("Three helpers", "तीन मद्दत"), Modifier.semantics { heading() }, style = Type.title)
                             Column {
-                                Promise(Glyph.CHECK, t("Checks what you ask", "सोधेको जाँच्छ"), t("Messages, links, screenshots, QR codes and numbers.", "सन्देश, लिंक, स्क्रिनसट, QR कोड र नम्बर।"))
-                                Promise(Glyph.SHIELD, t("Warns you by itself", "आफैं सचेत गराउँछ"), t("Reads new message alerts on this phone, if you let it.", "अनुमति दिनुभयो भने नयाँ सन्देश यही फोनमा पढ्छ।"))
-                                Promise(Glyph.HELP, t("Helps when it went wrong", "बिग्रिए मद्दत गर्छ"), t("Who to call, and a complaint you can send.", "कसलाई फोन गर्ने, र पठाउन मिल्ने उजुरी।"))
+                                Promise(Glyph.CHECK, t("Check", "जाँच"), t("Messages, links, QR", "सन्देश, लिंक, QR"))
+                                Promise(Glyph.SHIELD, t("Guard", "रक्षक"), t("Warns you by itself", "आफैं सचेत गराउँछ"))
+                                Promise(Glyph.HELP, t("Help", "मद्दत"), t("If you were scammed", "ठगिनुभयो भने"))
                             }
-                            Text(t("No account. Your messages never leave this phone.", "खाता चाहिँदैन। तपाईंका सन्देश यो फोनबाट बाहिर जाँदैनन्।"), style = Type.strong)
-                            Pill(t("Turn on protection", "सुरक्षा चालु गर्नुहोस्"), { done(); model.target = "protect" }, Modifier.fillMaxWidth())
-                            Pill(t("Look around first", "पहिले हेर्छु"), { done() }, Modifier.fillMaxWidth(), quiet = true)
+                            Text(t("Messages stay on this phone.", "सन्देश यही फोनमा रहन्छ।"), style = Type.strong)
+                            Pill(t("Turn ON", "चालु गर्ने"), { after = "protect"; step = 2 }, Modifier.fillMaxWidth(), glyph = Glyph.POWER)
+                            Pill(t("Look first", "पहिले हेर्छु"), { after = null; step = 2 }, Modifier.fillMaxWidth(), quiet = true, glyph = Glyph.SEARCH)
                         }
                         Gap(12.dp)
                     }
@@ -235,7 +263,7 @@ fun Welcome(model: KavachModel) {
 @Composable
 private fun Promise(glyph: Glyph, title: String, detail: String) {
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tile(glyph, SkyBlue, Ink)
+        Tile(glyph, LocalTone.current.accent, LocalTone.current.onAccent)
         Column {
             Text(title, style = Type.strong)
             Text(detail, style = Type.small, color = LocalTone.current.quiet)

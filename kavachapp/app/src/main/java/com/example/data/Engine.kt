@@ -5,13 +5,11 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * The team's own Kavach engine (kavach-main/backend/src/engine.js), moved onto the phone. It gives a risk score from
- * 0 to 100: 35 and up is suspicious, 70 and up is a scam. EngineTest compares it with the original's answers.
- *
- * With `corrected` on, two things differ from the original. "Never share your OTP" no longer counts as asking for it,
- * and a name has to be much closer to a brand to count as a copy, because "mail" was taken for "nabil".
- */
+// The team's own Kavach engine (kavach-main/backend/src/engine.js), moved onto the phone. It
+// gives a risk score from 0 to 100: 35 and up is suspicious, 70 and up is a scam. EngineTest
+// compares it with the original's answers. With `corrected` on, two things differ from the
+// original. "Never share your OTP" no longer counts as asking for it, and a name has to be much
+// closer to a brand to count as a copy, because "mail" was taken for "nabil".
 object Engine {
     const val SCAM = 70
     const val SUSPICIOUS = 35
@@ -37,7 +35,8 @@ object Engine {
     private val RISKY_ENDINGS = "xyz top click online site live buzz work loan win icu rest quest bond cfd sbs".split(' ').toSet()
     private val WORDS = "reward verify otp ipo-allotment allotment bonus free-money claim winner lottery kyc-update account-blocked login-secure gift cashback-offer".split(' ')
 
-    /** JavaScript's \b only knows English letters. A phone's knows Nepali ones too, so it is spelled out here. */
+    // JavaScript's \b only knows English letters. A phone's knows Nepali ones too, so it is
+    // spelled out here.
     private fun js(pattern: String) = Regex(pattern.replace("<<", "(?<![A-Za-z0-9_])").replace(">>", "(?![A-Za-z0-9_])"), RegexOption.IGNORE_CASE)
 
     private val LINK = js("""<<(?:https?://)?(?:[a-z0-9\-]+\.){1,40}(?:com\.np|gov\.np|org\.np|com|net|org|xyz|top|click|online|site|live|info|io|me|co|np)>>(?:/[^\s]*)?""")
@@ -65,7 +64,7 @@ object Engine {
 
     private fun plain(text: String) = text.filter { it in 'a'..'z' || it in '0'..'9' }
 
-    /** Scores one link, or returns null when it is not a web address. */
+    // Scores one link, or returns null when it is not a web address.
     fun link(raw: String, corrected: Boolean = true): Result? {
         val scheme = Regex("^(https?)://", RegexOption.IGNORE_CASE).find(raw.trim())
         val rest = raw.trim().drop(scheme?.value?.length ?: 0).substringBefore('#')
@@ -103,7 +102,7 @@ object Engine {
             })
         }
         // The corrected engine leaves real addresses of the wider list alone, such as facebook.com.
-        if (copied != null && !(corrected && Scanner.isOfficial(host))) add("BRAND_IMPERSONATION", 40, "${copied.name}|${copied.domain}")
+        if (copied != null && !(corrected && Scanner.isGenuine(host))) add("BRAND_IMPERSONATION", 40, "${copied.name}|${copied.domain}")
 
         val address = (host + parts[0] + (if (query.isEmpty()) "" else "?$query")).lowercase()
         val hits = WORDS.count { it in address }
@@ -112,7 +111,7 @@ object Engine {
         return Result(score.coerceAtMost(100), signs)
     }
 
-    /** Scores a whole message, links included. */
+    // Scores a whole message, links included.
     fun message(text: String, corrected: Boolean = true): Result {
         val signs = mutableListOf<Sign>()
         var score = 0
@@ -144,7 +143,8 @@ object Engine {
         return text.substring(start, maxOf(end, start))
     }
 
-    /* Payment QR codes. Shops in Nepal use the EMVCo format: two digits of tag, two of length, then the value. */
+    // Payment QR codes. Shops in Nepal use the EMVCo format: two digits of tag, two of length,
+    // then the value.
 
     class Payment(val name: String?, val network: String?, val city: String?, val account: String?, val personal: Boolean, val amount: Double?, val intact: Boolean?)
 
@@ -161,7 +161,7 @@ object Engine {
         return found.takeIf { i == payload.length }
     }
 
-    /** The check digits at the end of a payment QR: CRC-16/CCITT. */
+    // The check digits at the end of a payment QR: CRC-16/CCITT.
     fun crc(text: String): String {
         var crc = 0xFFFF
         text.forEach { c ->
@@ -202,29 +202,27 @@ object Engine {
         return Result(signs.sumOf { it.weight }.coerceAtMost(100), signs)
     }
 
-    /**
-     * What a sign says to the person, and the start of the title in [Scanner] that already says the same.
-     * Signs missing here are always covered by the scanner's own wording.
-     */
+    // What a sign says to the person, and the start of the title in [Scanner] that already says
+    // the same. Signs missing here are always covered by the scanner's own wording.
     fun explain(sign: Sign): Pair<Reason, String?>? {
         fun say(covered: String?, title: T, detail: T) = Reason(sign.weight, title, detail) to covered
         return when (sign.code) {
             "BRAND_IMPERSONATION" -> sign.detail.split('|').let { (name, domain) ->
-                say("Pretends to be", T("Pretends to be $name", "$name को नक्कल गरेको छ"), T("The real address is $domain.", "साँचो ठेगाना $domain हो।"))
+                say("Pretends to be", T("Pretends to be $name", "$name को नक्कल गरेको छ"), T("Yo $domain hoina.", "यो $domain होइन।"))
             }
-            "OTP_REQUEST" -> say("Asks for a secret code", T("Asks for a secret code", "गोप्य कोड मागेको छ"), T("No bank, wallet or police officer needs your OTP, PIN or password.", "कुनै पनि बैंक, वालेट वा प्रहरीलाई तपाईंको OTP, PIN वा पासवर्ड चाहिँदैन।"))
+            "OTP_REQUEST" -> say("Asks for a secret code", T("Asks secret code", "गोप्य कोड माग्छ"), T("No bank, wallet or police officer needs your OTP, PIN or password.", "कुनै पनि बैंक, वालेट वा प्रहरीलाई तपाईंको OTP, PIN वा पासवर्ड चाहिँदैन।"))
             "URGENCY" -> say("Rushes you", T("Rushes you", "हतार गराउँछ"), T("It pressures you to act immediately.", "यसले तुरुन्तै गर्न दबाब दिन्छ।"))
-            "PRIZE_BAIT" -> say("Says you won", T("Promises a prize or reward", "पुरस्कार वा रिवार्डको लोभ देखाउँछ"), T("Free money is the oldest bait there is.", "सित्तैमा पैसा सबैभन्दा पुरानो पासो हो।"))
-            "ACCOUNT_THREAT" -> say("Says your account", T("Says your account is in trouble", "तपाईंको खातामा समस्या छ भन्छ"), T("It threatens that your account will be blocked or closed.", "तपाईंको खाता बन्द हुन्छ भनेर डराउँछ।"))
+            "PRIZE_BAIT" -> say("Says you won", T("Fake prize", "नक्कली पुरस्कार"), T("Free money is the oldest bait there is.", "सित्तैमा पैसा सबैभन्दा पुरानो पासो हो।"))
+            "ACCOUNT_THREAT" -> say("Says your account", T("Account threat", "खाताको धम्की"), T("It threatens that your account will be blocked or closed.", "तपाईंको खाता बन्द हुन्छ भनेर डराउँछ।"))
             "JOB_SCAM" -> say("Promises money", T("Offers easy, well-paid work", "सजिलो, धेरै तलबको काम दिन्छ"), T("This is a common scam pattern.", "यो ठगीको चलन हो।"))
-            "LOAN_SCAM" -> say(null, T("Offers a quick loan for a fee", "शुल्क लिएर तुरुन्तै ऋण दिन्छ"), T("A real lender does not ask for money before giving money.", "साँचो ऋणदाताले पैसा दिनुअघि पैसा माग्दैन।"))
+            "LOAN_SCAM" -> say(null, T("Fee for loan", "ऋणको शुल्क"), T("A real lender does not ask for money before giving money.", "साँचो ऋणदाताले पैसा दिनुअघि पैसा माग्दैन।"))
             "FEE_REQUEST" -> say("Wants money first", T("Wants money first", "पहिले पैसा माग्छ"), T("It asks you to pay a fee to receive something.", "केही पाउन पहिला शुल्क तिर्न भन्छ।"))
-            "SUSPICIOUS_KEYWORDS" -> say("Asks you to log in", T("The link uses bait words", "लिंकमा लोभ्याउने शब्द छन्"), T("Words like reward, verify, OTP or allotment.", "reward, verify, OTP, allotment जस्ता शब्द।"))
+            "SUSPICIOUS_KEYWORDS" -> say("Asks you to log in", T("Bait words", "लोभ्याउने शब्द"), T("Words like reward, verify, OTP or allotment.", "reward, verify, OTP, allotment जस्ता शब्द।"))
             "RISKY_TLD" -> say("Ends in", T("Ends in .${sign.detail}", "अन्त्यमा .${sign.detail} छ"), T("This ending is common on scam sites.", "यस्तो अन्त्य ठगी साइटमा धेरै भेटिन्छ।"))
-            "SENDER_MISMATCH" -> say("Pretends to be", T("Names ${sign.detail}, but links elsewhere", "${sign.detail} भन्छ, तर लिंक अन्तैको छ"), T("None of the links go to its real address.", "कुनै पनि लिंक त्यसको साँचो ठेगानामा जाँदैन।"))
-            "BAD_CHECKSUM" -> say(null, T("The QR code may have been changed", "QR कोड बिगारिएको हुन सक्छ"), T("Its check digits do not match the rest of the code.", "यसका जाँच अङ्क बाँकी कोडसँग मिल्दैनन्।"))
-            "PERSONAL_ACCOUNT" -> say(null, T("Looks like a personal account", "व्यक्तिगत खाता जस्तो देखिन्छ"), T("The code has no shop type. If you are paying a shop, ask before you send.", "यसमा पसलको प्रकार छैन। पसललाई तिर्दै हुनुहुन्छ भने पठाउनुअघि सोध्नुहोस्।"))
-            "PREFILLED_AMOUNT" -> say(null, T("The amount is already filled in", "रकम पहिल्यै भरिएको छ"), T("Check it before you pay.", "तिर्नुअघि हेर्नुहोस्।"))
+            "SENDER_MISMATCH" -> say("Pretends to be", T("Not real ${sign.detail}", "साँचो ${sign.detail} होइन"), T("None of the links go to its real address.", "कुनै पनि लिंक त्यसको साँचो ठेगानामा जाँदैन।"))
+            "BAD_CHECKSUM" -> say(null, T("QR may be changed", "QR फेरिएको हुन सक्छ"), T("Its check digits do not match the rest of the code.", "यसका जाँच अङ्क बाँकी कोडसँग मिल्दैनन्।"))
+            "PERSONAL_ACCOUNT" -> say(null, T("Personal account", "व्यक्तिगत खाता"), T("The code has no shop type. If you are paying a shop, ask before you send.", "यसमा पसलको प्रकार छैन। पसललाई तिर्दै हुनुहुन्छ भने पठाउनुअघि सोध्नुहोस्।"))
+            "PREFILLED_AMOUNT" -> say(null, T("Amount already set", "रकम पहिल्यै छ"), T("Check it before you pay.", "तिर्नुअघि हेर्नुहोस्।"))
             else -> null
         }
     }

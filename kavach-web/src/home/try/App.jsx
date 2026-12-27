@@ -7,8 +7,8 @@ import { Guard } from '../brand.jsx';
 import { SAMPLES } from './samples.js';
 import Stage from './Stage.jsx';
 
-/** The live checker. It runs in the browser, so nothing typed here is sent anywhere.
-    The list of reported scams is fetched as a whole and compared here too. */
+// The live checker. It runs in the browser, so nothing typed here is sent anywhere. The list of
+// reported scams is fetched as a whole and compared here too.
 export default function Try({ auth }) {
   const stage = useRef(null);
   const [text, setText] = useState(SAMPLES[0].text);

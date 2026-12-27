@@ -1,9 +1,11 @@
-import { ORGANISATIONS } from './nepal.js';
+import { ORGANISATIONS, SHARED_OFFICIAL } from './nepal.js';
 import { linkSubject } from './reports.js';
+import RULES from './rules.js';
 
-/* The scam checker. Plain rules, no network and no AI, so every verdict can be explained and the
-   same code runs in the browser and on the server. It looks for warning signs. Finding none
-   is not proof that something is safe, and the wording always says so. */
+// The scam checker. Plain rules, no network and no AI, so every verdict can be explained and
+// the same code runs in the browser and on the server. The rules come from the app
+// (tools/sync-rules.py). It looks for warning signs. Finding none is not proof that something
+// is safe, and the wording always says so.
 
 export const MAX_LENGTH = 4000;
 export const DANGER_AT = 50;
@@ -17,51 +19,131 @@ const FREE_HOSTS = ['weebly.com', 'wixsite.com', 'blogspot.com', 'web.app', 'fir
 const COMMON_ENDINGS = 'com|net|org|np|in|info|biz|co|io|app|dev|me|ly|gl|gd|gy|at|cc|to|page|link|store|tech|pro|us|uk|cn|ru|ph|pk|bd|id';
 
 const LINK = new RegExp(
-  String.raw`(?:https?:\/\/|www\.)[^\s<>"'“”]+|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:${[...RISKY_ENDINGS].join('|')}|${COMMON_ENDINGS})(?![\w-])(?:[\/?#:][^\s<>"'“”]*)?`,
+  String.raw`(?:https?:\/\/|www\.)[^\s<>"'“”]+|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,40}(?:${[...RISKY_ENDINGS].join('|')}|${COMMON_ENDINGS})(?![\w-])(?:[\/?#:][^\s<>"'“”]*)?`,
   'gi',
 );
 
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-/** The part of a hostname somebody had to register: login.esewa.com.np gives esewa.com.np. */
+// The part of a hostname somebody had to register: login.esewa.com.np gives esewa.com.np.
 export function registrable(host) {
   const parts = host.split('.');
   const deep = parts.length > 2 && parts.at(-1).length === 2 && SECOND_LEVEL.has(parts.at(-2));
   return parts.slice(deep ? -3 : -2).join('.');
 }
 
-/** Undoes the usual letter swaps: 0 for o, 1 for l, rn for m. */
-const unmask = (text) => text.replace(/0/g, 'o').replace(/[1|]/g, 'l').replace(/3/g, 'e').replace(/5/g, 's').replace(/4/g, 'a').replace(/rn/g, 'm').replace(/vv/g, 'w');
+// Letters of other alphabets that look like ours.
+const STRANGE = '\u0430\u0435\u043e\u0440\u0441\u0445\u0443\u0456\u0458\u0455\u04bb\u0501\u051b\u051d\u0432\u043a\u043c\u043d\u0442\u03b1\u03bf\u03c1\u03bd\u03b9\u03ba\u0261\u0131\u0142\u00f8';
+const FAMILIAR = 'aeopcxyijshdqwbkmhtaopvikgilo';
 
+// Undoes the usual letter swaps: 0 for o, 1 for l, rn for m, and letters of other alphabets or
+// with accents.
+const unmask = (text) => [...text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')].map((c) => (STRANGE.includes(c) ? FAMILIAR[STRANGE.indexOf(c)] : c)).join('')
+  .replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/5/g, 's').replace(/4/g, 'a').replace(/rn/g, 'm').replace(/vv/g, 'w');
+
+// One label of a hostname from its xn-- form (RFC 3492). Returns it unchanged when it makes no
+// sense.
+function fromPunycode(label) {
+  if (!label.startsWith('xn--')) return label;
+  const input = label.slice(4);
+  const cut = input.lastIndexOf('-');
+  const out = cut > 0 ? [...input.slice(0, cut)] : [];
+  let n = 128, i = 0, bias = 72;
+  for (let at = cut > 0 ? cut + 1 : 0; at < input.length;) {
+    const before = i;
+    for (let w = 1, k = 36; ; k += 36) {
+      if (at >= input.length) return label;
+      const c = input.charCodeAt(at++);
+      const digit = c >= 97 && c <= 122 ? c - 97 : c >= 48 && c <= 57 ? c - 22 : -1;
+      if (digit < 0) return label;
+      i += digit * w;
+      const t = k <= bias ? 1 : k >= bias + 26 ? 26 : k - bias;
+      if (digit < t) break;
+      w *= 36 - t;
+      if (w > 2 ** 31) return label;
+    }
+    const size = out.length + 1;
+    let delta = before === 0 ? Math.floor((i - before) / 700) : (i - before) >> 1;
+    delta += Math.floor(delta / size);
+    let k = 0;
+    for (; delta > 455; k += 36) delta = Math.floor(delta / 35);
+    bias = k + Math.floor((36 * delta) / (delta + 38));
+    n += Math.floor(i / size);
+    i %= size;
+    if (n > 0x10ffff) return label;
+    out.splice(i++, 0, String.fromCodePoint(n));
+  }
+  return out.join('');
+}
+
+// How many letters were added, dropped, changed or swapped with their neighbour.
 function distance(a, b) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (__, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i <= a.length; i++) {
-    const next = [i];
     for (let j = 1; j <= b.length; j++) {
-      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      d[i][j] = Math.min(d[i][j - 1] + 1, d[i - 1][j] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
     }
-    row = next;
   }
-  return row[b.length];
+  return d[a.length][b.length];
 }
 
-const isOfficial = (host) => ORGANISATIONS.find((org) => org.domains.some((d) => host === d || host.endsWith(`.${d}`)));
+const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+// Next to each other on the keyboard.
+function near(a, b) {
+  const at = (c) => { const row = KEYS.findIndex((keys) => keys.includes(c)); return row < 0 ? null : [row, KEYS[row].indexOf(c) + row * 0.5]; };
+  const x = at(a), y = at(b);
+  return Boolean(x && y) && Math.abs(x[0] - y[0]) <= 1 && Math.abs(x[1] - y[1]) <= 1;
+}
 
-/** Finds the organisation a hostname is dressed up as. */
+// The names copied most, which people type themselves. For these a second changed letter still
+// counts.
+const COPIED = new Set(['daraz', 'khalti', 'esewa', 'fonepay', 'connectips', 'facebook', 'instagram', 'whatsapp']);
+// Words and names of their own that only happen to be close to one of ours.
+const OWN_WORDS = new Set('faraz daria darwaz karaz google goggle goggles googly essay facebooks sebum sedan halts khalsa ncell cell'.split(' '));
+
+// Whether `word` is `name` with a slip that is easy to overlook, such as khaltii, khatli, fsraz
+// or sdaraxz.
+function copies(word, name) {
+  if (name.length < 5 || word === name || OWN_WORDS.has(word) || word.length < 4) return false;
+  const longer = word.length - name.length;
+  if (longer < -1 || longer > 2) return false;
+  const steps = distance(word, name);
+  if (steps === 1) return word[0] === name[0] || (longer === 1 && word.endsWith(name)) || (longer === 0 && near(word[0], name[0]) && COPIED.has(name));
+  if (steps !== 2 || !COPIED.has(name)) return false;
+  // Two letters put in between: s-daraz-x. Or two keys next to the right ones: fsraz.
+  if (longer === 2) { let i = 0; for (const c of word) if (c === name[i]) i++; return i === name.length; }
+  return longer === 0 && [...word].every((c, i) => c === name[i] || near(c, name[i]));
+}
+
+const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
+const isOfficial = (host) => ORGANISATIONS.find((org) => org.domains.some((d) => under(host, d)));
+// The company's own address, or one where it lets others put things. Neither pretends to be
+// anybody.
+export const isGenuine = (host) => Boolean(isOfficial(host)) || SHARED_OFFICIAL.some((d) => under(host, d));
+
+// Finds the organisation a hostname is dressed up as.
 function impersonated(host) {
-  const words = host.split(/[.-]/).filter(Boolean);
-  const joined = host.replace(/[.-]/g, '');
-  for (const org of ORGANISATIONS) {
-    for (const word of org.words) {
-      if (joined.includes(word) || unmask(joined).includes(word)) return org;
-      const close = (part) => Math.abs(part.length - word.length) <= 1 && part[0] === word[0] && distance(part, word) === 1;
-      if (word.length >= 5 && words.some(close)) return org;
-    }
-  }
-  return null;
+  const plain = host.split('.').map(fromPunycode).join('.');
+  // The ending itself, such as .com, is no part of the name.
+  const words = new Set(plain.split(/[.-]/).filter(Boolean).slice(0, -1).flatMap((word) => [word, unmask(word)]));
+  const joined = plain.replace(/[.-]/g, '');
+  const unmasked = unmask(joined);
+  return ORGANISATIONS.find((org) => org.words.some((word) => (
+    // "cancellation" is no copy of Ncell.
+    ((joined.includes(word) || unmasked.includes(word)) && !(word === 'ncell' && joined.includes('cancell')))
+    || [...words].some((part) => copies(part, word))))) ?? null;
 }
 
-/** Checks one link. Returns { url, host, official, signs } or null when it is not a web address. */
+const SPACED_DOT = new RegExp(String.raw`(?<![a-z0-9.\-])([a-z0-9][a-z0-9\-]{3,60})(?: dot | ?\. | \.)(${[...RISKY_ENDINGS].join('|')}|com|net|org)(?![a-z0-9])`, 'gi');
+// Writes addresses that were broken up to get past a filter as they are meant:
+// "khalti-bonus[.]top", "hxxps://".
+const rejoin = (text) => text.replace(/\bhxxps?(?=:\/\/)/gi, (s) => s.replace(/x/g, 't').replace(/X/g, 't'))
+  .replace(/(?<=[a-z0-9]) ?(?:[[({] ?(?:\.|dot) ?[\])}]) ?(?=[a-z0-9])/gi, '.')
+  // "I like khalti . top service" is a sentence. A name with a dash, or one that copies somebody, is an address.
+  .replace(SPACED_DOT, (whole, name, ending) => (name.includes('-') || impersonated(`${name.toLowerCase()}.x`) ? `${name}.${ending}` : whole));
+
+// Checks one link. Returns { url, host, official, signs } or null when it is not a web address.
 export function scanLink(raw) {
   const text = raw.trim().replace(/[).,;!?।\]}]+$/, '');
   const spelledOut = /^https?:\/\//i.test(text);
@@ -86,9 +168,14 @@ export function scanLink(raw) {
     add(50, 'It downloads an app file', 'Apps sent as a link can read your SMS codes. Install only from the Play Store or App Store.');
   }
 
-  if (!official) {
+  const bait = /(log-?in|sign-?in|verif|kyc|update|secure|account|unlock|reward|gift|bonus|claim|prize|lucky)/;
+  if (!official && isGenuine(host)) {
+    // Only what somebody put there can be a reason, never the address of the company.
+    if (bait.test(path)) add(15, 'Asks you to log in, verify or claim', 'Open the official app yourself instead of using this link.');
+  } else if (!official) {
     const org = impersonated(host);
-    if (org) add(60, `Pretends to be ${org.name}`, `The real address is ${org.domains[0]}. This link opens ${registrable(host)}.`);
+    // facebook.com.evil.net, or the name of a bank, is a copy. A site with "google" in its name may be honest, so it takes a second sign.
+    if (org) add(org.global && !org.domains.some((d) => `${host}`.includes(`${d}.`)) ? 40 : 60, `Pretends to be ${org.name}`, `The real address is ${org.domains[0]}. This link opens ${registrable(host)}.`);
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[')) {
       add(40, 'Uses a number instead of a name', 'Real companies use a named address, not a bare server number.');
     }
@@ -105,7 +192,7 @@ export function scanLink(raw) {
     if (FREE_HOSTS.some((free) => host.endsWith(`.${free}`))) {
       add(15, 'Sits on a free website builder', 'Banks, wallets and government offices run on their own address.');
     }
-    if (/(log-?in|sign-?in|verif|kyc|update|secure|account|unlock|reward|gift|bonus|claim|prize|lucky)/.test(host + path)) {
+    if (bait.test(host + path)) {
       add(15, 'Asks you to log in, verify or claim', 'Open the official app yourself instead of using this link.');
     }
     if (host.split('.').length > 4) {
@@ -126,28 +213,25 @@ function decodeSafely(text) {
   }
 }
 
-/* "Never share your OTP" must not count as asking for it. The negation has to sit right on the verb,
-   so "do not ignore this, share your OTP" still counts. */
-const WARNING_OFF = /\b(?:never|do not|don'?t|not to|avoid)\s+(?:\w+\s+)?(?:send|shar|giv|tell|provid|forward|reply|enter|submit|install|download)\w*|\b(?:nadinu|nabhannu|napathau)\w*|नदिनु|नभन्नु|नपठाउनु/i;
+// "Never share your OTP" must not count as asking for it. The negation has to sit right on the
+// verb, so "do not ignore this, share your OTP" still counts.
+const rx = (pattern) => new RegExp(pattern, 'i');
+const WARNING_OFF = rx(RULES.warningOff);
+const SECRET = rx(RULES.secret);
+const PASS_ON = rx(RULES.passOn);
+const TYPE_IN = rx(RULES.typeIn);
+const CODE_DIGITS = /(?<![0-9०-९A-Za-z])(?<![0-9०-९][- ])(?:[0-9०-९]{4,8}|[0-9०-९]{3}[- ][0-9०-९]{3})(?![0-9०-९A-Za-z]|[- ][0-9०-९])/;
 
-const SECRET = String.raw`\b(?:otp|m-?pin|pin|cvv|passcode|password|verification code|security code|6[- ]?digit code)\b|ओटीपी|पासवर्ड|पिन नम्बर|पिन कोड`;
-const ASK = String.raw`\b(?:send|share|give|tell|provide|forward|reply|enter|confirm|submit|bhannu\w*|dinu\w*|pathau\w*|pathaidinu\w*)\b|पठाउ|दिनुहोस|दिनुस|भन्नुहोस|भन्नुस`;
-
-const both = (a, b) => (text) => new RegExp(a, 'i').test(text) && new RegExp(b, 'i').test(text);
-const any = (pattern) => (text) => pattern.test(text);
+// "Use OTP 482913 to confirm your payment" hands over a code. Only asking to pass one on is a
+// scam.
+const asksForCode = (sentence) => SECRET.test(sentence) && (PASS_ON.test(sentence) || (TYPE_IN.test(sentence) && !CODE_DIGITS.test(sentence)));
 
 const MESSAGE_RULES = [
-  { points: 60, excusable: true, title: 'Asks for a secret code', detail: 'No bank, wallet or police officer needs your OTP, PIN or password. Whoever has it can empty your account.', test: both(SECRET, ASK) },
-  { points: 50, excusable: true, title: 'Wants control of your device', detail: 'Screen-sharing apps let a stranger use your phone and read your codes.', test: any(/\b(any ?desk|team ?viewer|quick ?support|rust ?desk|screen ?shar\w*|remote (?:access|control))\b/i) },
-  { points: 50, title: 'Threatens you', detail: 'Police do not settle cases over the phone or for a transfer. Threats are there to stop you thinking.', test: any(/\b(arrest(?:ed)? (?:warrant|you)|digital arrest|warrant (?:against|in) you\w*|leak (?:your|the) (?:photo|video|pic)\w*|(?:your|ur) (?:private|nude) (?:photo|video|pic)\w*|legal action against you)\b|पक्राउ पुर्जी|भाइरल (?:गरिदिन्छु|गर्दिन्छु|बनाइदिन्छु)/i) },
-  { points: 35, title: 'Says you won something', detail: 'You cannot win a draw you never entered. The next step is always a fee.', test: any(/\b(you(?:'ve| have)? won|you are (?:the |a |our )?(?:lucky )?winner|lucky (?:draw|winner)|lottery|jackpot|prize money|puraskar|chitthaa? paryo)\b|उपहार जित्नु|पुरस्कार|चिट्ठा/i) },
-  { points: 35, title: 'Wants money first', detail: 'Paying a fee to receive money, a parcel or a job is the oldest trick there is.', test: any(/\b((?:processing|registration|clearance|customs|delivery|release|activation|service|advance|security)[- ](?:fee|charge|deposit|payment)s?|pay (?:a |the )?(?:small )?(?:fee|tax|charge)|advance (?:pathau\w*|tir\w*))\b|दस्तुर|अग्रिम भुक्तानी/i) },
-  { points: 35, title: 'Promises money that is too good', detail: 'Guaranteed profit does not exist. Real employers do not hire strangers by text.', test: any(/\b(guaranteed (?:profit|return|income)s?|double your (?:money|investment)|(?:daily|weekly) (?:profit|income|earning)s?|earn (?:rs\.?|npr|\$|up ?to)? ?[\d,]+|work from home|part[- ]?time job|like (?:and subscribe|youtube videos?)|no (?:experience|investment) (?:needed|required)|crypto (?:trading|investment)|ghar(?:mai|ma) basera)\b|घरमै बसेर|दैनिक कमाइ/i) },
-  { points: 30, title: 'Says your account is in trouble', detail: 'Fake KYC and blocked-account messages are among the scams the Cyber Bureau keeps making arrests for.', test: any(/\b(kyc|(?:account|wallet|card|sim|number|khata)[\w ]{0,30}(?:block|suspend|expire|deactivat|limit|clos|lock|band)\w*|(?:block|suspend|deactivat|lock)\w*[\w ]{0,20}(?:account|wallet|card|sim))\b|खाता (?:बन्द|ब्लक|रोक्का)|केवाईसी/i) },
-  { points: 30, title: 'Claims a relative or friend needs money', detail: 'Call them on the number you already have before you send anything.', test: any(/\b((?:this is )?my new number|(?:i(?:'m| am)|he is|she is) (?:in|at) (?:the )?hospital|had an accident|send (?:me )?(?:some )?money|need money urgently|paisa (?:pathau\w*|halidinu\w*|chahiyo))\b|पैसा पठाउ|दुर्घटना/i) },
-  { points: 25, title: 'Mentions a parcel you must pay for', detail: 'Check with the courier using the number on its own website.', test: any(/\b((?:parcel|package|shipment|courier)[\w ,.']{0,40}(?:held|hold|stuck|pending|customs|undeliver\w*|fail\w*)|customs (?:office|department))\b|भन्सार/i) },
-  { points: 15, title: 'Rushes you', detail: 'Hurry is a tool. A real organisation gives you time to check.', test: any(/\b(urgent(?:ly)?|immediately|right now|act now|within \d+ ?(?:hour|hr|minute|min)s?|last chance|final (?:notice|warning)|today only|expires? (?:today|soon)|turunta?i?|chhito)\b|तुरुन्त|छिटो|आजै/i) },
-  { points: 10, title: 'Moves the chat somewhere else', detail: 'Scammers prefer WhatsApp and Telegram because they are harder to trace.', test: any(/\b((?:contact|message|text|add|join|chat|reply)[\w ]{0,25}(?:whats ?app|telegram|viber)|t\.me\/|wa\.me\/)/i) },
+  { ...RULES.asksForCode, excusable: true, test: asksForCode },
+  ...RULES.rules.map((rule) => {
+    const patterns = rule.patterns.map(rx);
+    return { ...rule, test: (sentence) => patterns.every((pattern) => pattern.test(sentence)) };
+  }),
 ];
 
 const ADVICE = {
@@ -164,9 +248,9 @@ const HEADLINES = {
 
 export const verdictFor = (score) => (score >= DANGER_AT ? 'danger' : score >= CAREFUL_AT ? 'careful' : 'clear');
 
-/** Checks a link or a whole message. */
+// Checks a link or a whole message.
 export function scan(input) {
-  const text = String(input ?? '').normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/g, '').trim().slice(0, MAX_LENGTH);
+  const text = rejoin(String(input ?? '').slice(0, MAX_LENGTH).normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/g, '')).trim();
   const links = [];
   const subjects = [];
   for (const match of text.match(LINK) ?? []) {
@@ -207,8 +291,8 @@ export function scan(input) {
   };
 }
 
-/** Adds what other people reported. Reports alone only ever say "be careful". Calling it a scam also takes
-    the rules above, because reports can be false. */
+// Adds what other people reported. Reports alone only ever say "be careful". Calling it a scam
+// also takes the rules above, because reports can be false.
 export function withPeople(result, people) {
   if (!people) return result;
   const score = Math.min(100, result.score + REPORTED);

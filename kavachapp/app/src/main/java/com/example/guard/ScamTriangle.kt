@@ -21,10 +21,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What is going on around a call from a stranger. [who] is null when there is no such call. */
-data class Moment(val who: String? = null, val code: Boolean = false, val wallet: Boolean = false) {
-    /** Nothing counts without the caller: a code and then a wallet is just somebody logging in. */
-    val score get() = if (who == null) 0 else 25 + (if (code) 35 else 0) + (if (wallet) 30 else 0)
+// What is going on around a call from a stranger. [who] is null when there is no such call.
+data class Moment(val who: String? = null, val code: Boolean = false, val wallet: Boolean = false, val said: Boolean = false) {
+    // Nothing counts without the caller: a code and then a wallet is just somebody logging in.
+    val score get() = if (who == null) 0 else 25 + (if (code) 35 else 0) + (if (wallet) 30 else 0) + (if (said) 35 else 0)
 
     companion object {
         const val PAUSE = 60
@@ -32,11 +32,10 @@ data class Moment(val who: String? = null, val code: Boolean = false, val wallet
     }
 }
 
-/**
- * The scam triangle: a stranger on the phone, a secret code arriving, a wallet being opened. Kavach cannot stop a
- * payment in another app. It covers the screen and gives the person a moment to think.
- * It learns of the call from [CallGuard] and of the code from [MessageGuard]. It never hears the call.
- */
+// The scam triangle: a stranger on the phone, a secret code arriving, a wallet being opened.
+// Kavach cannot stop a payment in another app. It covers the screen and gives the person a
+// moment to think. It learns of the call from [CallGuard] and of the code from [MessageGuard].
+// It never hears the call.
 object ScamTriangle {
     private const val AFTER_CALL = 5 * 60_000L
     private const val RINGING = 90_000L
@@ -52,7 +51,7 @@ object ScamTriangle {
     private fun talking(context: Context) =
         context.getSystemService(AudioManager::class.java).mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
 
-    /** A call from someone who is not in the contacts is coming in. */
+    // A call from someone who is not in the contacts is coming in.
     @Synchronized
     fun caller(context: Context, who: String) {
         if (!SettingsStore.get(context).now.pause) return
@@ -66,12 +65,26 @@ object ScamTriangle {
         watching = scope.launch { watch(app) }
     }
 
-    /** A message with a secret code has arrived. */
+    // A message with a secret code has arrived.
     fun code(context: Context) {
         if (answered || talking(context)) sign(context) { it.copy(code = true) }
     }
 
-    /** Follows the call, and looks for a wallet until five minutes after it ended. */
+    // A wallet or bank was opened. Only its name is known, and it only matters during or just
+    // after a stranger's call.
+    fun wallet(context: Context) {
+        if (answered) sign(context) { it.copy(wallet = true) }
+    }
+
+    // The caller asked for something nobody honest asks for: heard by the coach, or tapped by
+    // the person.
+    fun heard(context: Context) {
+        if (moment.who != null) return sign(context) { it.copy(said = true) }
+        // The call began before Kavach knew of it. The person has just said what is wrong, so that is enough.
+        scope.launch { withContext(Dispatchers.Main) { show(context.applicationContext, Moment("", said = true)) } }
+    }
+
+    // Follows the call, and looks for a wallet until five minutes after it ended.
     private suspend fun watch(context: Context) {
         val me = currentCoroutineContext()[Job]
         var last = System.currentTimeMillis()
@@ -120,13 +133,13 @@ object ScamTriangle {
         }
         val lang = SettingsStore.get(context).now.lang
         Alerts.show(
-            context, 77, T("Stop. Are you talking to a stranger?", "रोकिनुहोस्। अपरिचितसँग कुरा गर्दै हुनुहुन्छ?")[lang],
-            (if (moment.code) T("Do not read the code to anyone.", "कोड कसैलाई नभन्नुहोस्।") else T("Do not pay because a caller told you to.", "फोन गर्नेले भनेको भरमा पैसा नतिर्नुहोस्।"))[lang],
+            context, 77, T("STOP! Stranger calling?", "रोकिनुहोस्! नचिनेको फोन?")[lang],
+            (if (moment.code || moment.said) T("OTP nadinu.", "OTP नदिनुहोस्।") else T("Paisa napathau.", "पैसा नपठाउनुहोस्।"))[lang],
             MainActivity.open(context, "pause"), onLockScreen = true,
         )
     }
 
-    /** Ends the watch, unless a newer call has started one of its own. */
+    // Ends the watch, unless a newer call has started one of its own.
     @Synchronized
     private fun finish(job: Job?) {
         if (watching === job) end()
@@ -142,7 +155,8 @@ object ScamTriangle {
     }
 }
 
-/** Sees which app is in front, if the person allowed it. Only used around a call from a stranger. */
+// Sees which app is in front, if the person allowed it. Only used around a call from a
+// stranger.
 class WalletWatch(private val context: Context) {
     private val usage = context.getSystemService(UsageStatsManager::class.java)
     private var from = System.currentTimeMillis() - 30 * 60_000

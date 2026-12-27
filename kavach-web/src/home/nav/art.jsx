@@ -1,4 +1,4 @@
-/* Small tiles for the features menu. Each one moves when its row is hovered or focused. */
+// Small tiles for the features menu. Each one moves when its row is hovered or focused.
 
 function Tile({ kind, children }) {
   return (

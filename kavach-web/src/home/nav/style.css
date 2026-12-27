@@ -53,7 +53,7 @@
   .desktop-nav { position: absolute; left: 50%; transform: translateX(-50%); padding: 8px; border-radius: 30px; background: var(--nav-pill); color: var(--nav-ink); transition: background-color var(--theme), color var(--theme); }
   .nav-items { display: flex; }
   .nav-items > li { position: relative; }
-  .nav-control { position: relative; display: flex; align-items: center; gap: 5px; padding: 12px 22px; border-radius: 22px; font-size: 16px; font-weight: 500; line-height: 20px; letter-spacing: -0.01em; white-space: nowrap; }
+  .nav-control { position: relative; display: flex; align-items: center; gap: 5px; padding: 12px 17px; border-radius: 22px; font-size: 16px; font-weight: 500; line-height: 20px; letter-spacing: -0.01em; white-space: nowrap; }
   .nav-control:focus-visible { outline-offset: -3px; }
   .chevron { margin-right: -5px; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.45s var(--spring); }
   [aria-expanded='true'] > .chevron { transform: rotate(180deg); }
@@ -102,7 +102,7 @@
 
   .menu-toggle, .panel, .backdrop { display: none; }
 
-  @media (max-width: 1279px) {
+  @media (max-width: 1339px) {
     header { height: 100px; }
     .bar { padding: 24px 32px; }
     .desktop-nav, .bar-login { display: none; }

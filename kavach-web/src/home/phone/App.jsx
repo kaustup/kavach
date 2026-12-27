@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Guard } from '../brand.jsx';
-import { FamilyArt, PanelArt, QrArt } from './art.jsx';
+import { CallerArt, FamilyArt, FileArt, PanelArt, QrArt, SiteArt } from './art.jsx';
 
 const SIGNS = [
   { name: 'Stranger calling', icon: 'M6.500 3.500h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2.200 2A16 16 0 0 1 4.500 5.700a2 2 0 0 1 2-2.200Z' },
@@ -9,12 +9,15 @@ const SIGNS = [
 ];
 
 const CARDS = [
-  { tone: 'paper', Art: FamilyArt, title: 'Ask family first', text: 'Send the result to someone you trust. Wait for their “stop” or “go” before you pay.' },
-  { tone: 'butter', Art: QrArt, title: 'Payment QR check', text: 'Scan a payment QR to see who gets the money, and how much if the code sets an amount, before you pay.' },
-  { tone: 'sky', Art: PanelArt, title: 'Floating guard', text: 'Tap it in any app for three big buttons. It checks your newest message and can read the answer aloud.' },
+  { tone: 'forest', Art: SiteArt, title: 'Safe Mode', text: 'Blocks more than 500,000 listed scam domains and many ad servers, right on the phone. No list knows them all.' },
+  { tone: 'coral', Art: FileArt, title: 'Download Guard', text: 'Checks every new file and warns you. It cannot block an install for you.' },
+  { tone: 'mist', Art: CallerArt, title: 'Caller check', text: 'Shows if a number was reported. Names come only from your own contacts.' },
+  { tone: 'paper', Art: FamilyArt, title: 'Ask family first', text: 'Send the result to someone you trust. Wait for “stop” or “go”.' },
+  { tone: 'butter', Art: QrArt, title: 'Payment QR check', text: 'See who gets the money before you pay.' },
+  { tone: 'sky', Art: PanelArt, title: 'Floating guard', text: 'A small tab in every app. Red means scam. It can read the answer aloud.' },
 ];
 
-/** The scam call stop: the signs light up one by one, and the second one brings the cover down. */
+// The scam call stop: the signs light up one by one, and the second one brings the cover down.
 function StopScreen() {
   const screen = useRef(null);
   const [seen, setSeen] = useState(false);
@@ -50,13 +53,13 @@ function StopScreen() {
   );
 }
 
-/** What the Android app does while the phone is in use. */
+// What the Android app does while the phone is in use.
 export default function Phone() {
   return (
     <section id="phone" aria-labelledby="phone-title">
       <div className="heading">
         <h2 id="phone-title">New in the <span className="keep"><Guard mood="hop" /> app</span></h2>
-        <p>Four things Kavach now does on an Android phone.</p>
+        <p>It watches quietly and speaks up when something is wrong.</p>
       </div>
 
       <div className="grid">
@@ -81,7 +84,7 @@ export default function Phone() {
         ))}
       </div>
 
-      <p className="note">The call stop and the floating guard need your permission to show over other apps.</p>
+      <p className="note">Each of these is off until you allow it.</p>
     </section>
   );
 }

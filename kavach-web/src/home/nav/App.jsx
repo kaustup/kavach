@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Wordmark } from '../brand.jsx';
+import { APP_FILE, Wordmark } from '../brand.jsx';
 import { MessageArt, PhoneArt, ReportArt, SafetyArt } from './art.jsx';
 
 const features = [
@@ -10,8 +10,11 @@ const features = [
   { name: 'Safety check', note: 'Passwords and phone', href: '/dashboard/safety', Art: SafetyArt },
 ];
 const links = [
+  ['The app', '/app'],
+  ['Learn', '/learn'],
   ['Try it', '/try'],
-  ['If you were scammed', '/respond'],
+  ['Get help', '/respond'],
+  ['Plus', '/plus'],
   ['Privacy', '/privacy'],
 ];
 
@@ -208,6 +211,7 @@ export default function App({ auth }) {
           {links.map(([name, href]) => (
             <a key={name} className="panel-link" href={href} onClick={closePanel}>{name}</a>
           ))}
+          <a className="panel-link" href={APP_FILE} download onClick={closePanel}>Download the app</a>
           {!auth.signedIn && (
             <button
               type="button"

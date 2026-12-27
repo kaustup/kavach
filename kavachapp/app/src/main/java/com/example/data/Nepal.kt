@@ -2,24 +2,25 @@ package com.example.data
 
 enum class Lang { EN, NE }
 
-/** The number in Nepali digits. */
+// The number in Nepali digits.
 val Int.ne get() = toString().map { if (it.isDigit()) '०' + (it - '0') else it }.joinToString("")
 
-/** A piece of text in both languages. */
+// A piece of text in both languages.
 data class T(val en: String, val ne: String) {
     operator fun get(lang: Lang) = if (lang == Lang.NE) ne else en
 }
 
-class Organisation(val name: String, val words: List<String>, val domains: List<String>)
+// [global] companies have a name that stands in many honest addresses too, so the name alone
+// only counts half.
+class Organisation(val name: String, val words: List<String>, val domains: List<String>, val global: Boolean = false)
 
-private fun org(name: String, words: String, domains: String) =
-    Organisation(name, words.split(' '), domains.split(' '))
+private fun org(name: String, words: String, domains: String, global: Boolean = false) =
+    Organisation(name, words.split(' '), domains.split(' '), global)
 
-/**
- * Official web addresses. The Nepali ones were looked up on 2026-12-26: most answered under the right name,
- * a few only showed a firewall page. The global ones are well known and were not looked up. Open a site
- * yourself before adding it here, because Kavach treats everything on this list as real.
- */
+// Official web addresses. The Nepali ones were looked up on 2026-12-26: most answered under the
+// right name, a few only showed a firewall page. The global ones are well known and were not
+// looked up. Open a site yourself before adding it here, because Kavach treats everything on
+// this list as real.
 val ORGANISATIONS = listOf(
     org("eSewa", "esewa", "esewa.com.np"),
     org("Khalti", "khalti", "khalti.com"),
@@ -45,18 +46,23 @@ val ORGANISATIONS = listOf(
     org("Nepal Bank", "nepalbank", "nepalbank.com.np"),
     org("Ncell", "ncell", "ncell.com.np"),
     org("Nepal Telecom", "nepaltelecom", "ntc.net.np"),
-    org("Daraz", "daraz", "daraz.com.np daraz.com"),
+    org("Daraz", "daraz", "daraz.com.np daraz.com daraz.pk daraz.lk daraz.com.bd"),
     org("Nagarik App", "nagarikapp nagarik", "nagarikapp.gov.np"),
     org("Nepal Police", "nepalpolice", "nepalpolice.gov.np"),
     org("Nepal Rastra Bank", "nepalrastra", "nrb.org.np"),
     org("WorldLink", "worldlink", "worldlink.com.np"),
-    org("Facebook", "facebook", "facebook.com fb.com"),
-    org("Instagram", "instagram", "instagram.com"),
-    org("WhatsApp", "whatsapp", "whatsapp.com wa.me"),
-    org("Google", "google", "google.com google.com.np goo.gl"),
+    org("Facebook", "facebook", "facebook.com fb.com facebook.net fbcdn.net fbsbx.com fb.me messenger.com m.me", true),
+    org("Instagram", "instagram", "instagram.com cdninstagram.com", true),
+    org("WhatsApp", "whatsapp", "whatsapp.com wa.me whatsapp.net", true),
+    org("Google", "google", "google.com google.com.np google.co.in google.co.uk google.com.au google.com.bd google.com.pk google.lk google.ae google.de google.fr google.ca google.co.jp googleblog.com goo.gl gstatic.com ytimg.com ggpht.com googlevideo.com google-analytics.com googletagmanager.com googleadservices.com googlesyndication.com", true),
 )
 
-/** From the Cyber Bureau's own website, read on 2026-12-26. */
+// Belongs to one of the companies above, but strangers can put a page or a video there. Never a
+// copy of the company, and never worth a warning for the address alone. Also never called
+// official.
+val SHARED_OFFICIAL = "googleapis.com googleusercontent.com youtube.com youtu.be".split(' ')
+
+// From the Cyber Bureau's own website, read on 2026-12-26.
 object CyberBureau {
     val phones = listOf("01-5319044", "9851286770")
     const val EMAIL = "cyberbureau@nepalpolice.gov.np"
@@ -71,7 +77,27 @@ val HELPLINES = listOf(
     Helpline(T("Women Helpline", "महिला हेल्पलाइन"), T("Violence and harassment", "हिंसा र दुर्व्यवहार"), "1145"),
 )
 
-/** A phone number tidied into one form, so the same number always matches itself. */
+// A number that an organisation publishes itself. [helpline] is for public helplines, which
+// nobody rings to sell something.
+class Official(val name: T, val number: String, val helpline: Boolean = false)
+
+// The numbers Kavach knows, and no others: the helplines above, and those read on 2026-12-26 on
+// the organisation's own contact page (khalti.com, ncell.com.np, ntc.net.np) or, for eSewa, in
+// its own App Store listing.
+object Directory {
+    val all = HELPLINES.map { Official(it.name, it.number, true) } + CyberBureau.phones.map { Official(T("Cyber Bureau", "साइबर ब्युरो"), it, true) } + listOf(
+        Official(T("eSewa", "eSewa"), "1660-01-02121"),
+        Official(T("Khalti", "Khalti"), "01-5970017"), Official(T("Khalti", "Khalti"), "1660-01-5-8888"), Official(T("Khalti", "Khalti"), "9801165561"),
+        Official(T("Ncell", "Ncell"), "9005"), Official(T("Ncell", "Ncell"), "9007"), Official(T("Ncell", "Ncell"), "9809005000"),
+        Official(T("Nepal Telecom", "नेपाल टेलिकम"), "1498"),
+    )
+    private val byKey by lazy { all.mapNotNull { entry -> PhoneNumber.parse(entry.number)?.let { it.key to entry } }.toMap() }
+
+    // Only an exact match counts.
+    fun find(number: PhoneNumber?) = number?.let { byKey[it.key] }
+}
+
+// A phone number tidied into one form, so the same number always matches itself.
 data class PhoneNumber(val key: String, val display: String, val type: Type) {
     enum class Type { MOBILE, LANDLINE, FOREIGN, SHORT }
 
@@ -79,7 +105,9 @@ data class PhoneNumber(val key: String, val display: String, val type: Type) {
         private const val DEVANAGARI = "०१२३४५६७८९"
         private val MOBILE = Regex("9[678][0-9]{8}")
         private val LANDLINE = Regex("0[0-9]{7,9}")
-        private val SHORT = Regex("[0-9]{3,6}")
+        // Service numbers, and toll-free ones such as 1660-01-02121. Nobody can block or report
+        // them.
+        private val SHORT = Regex("[0-9]{3,6}|1(?:660|810)[0-9]{7}")
 
         fun parse(input: String?): PhoneNumber? {
             val ascii = input.orEmpty().trim().map { c ->

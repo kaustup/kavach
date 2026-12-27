@@ -19,14 +19,34 @@ let base;
 let store;
 let confirmed = null;
 
+const fake = createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (chunk) => chunks.push(chunk));
+  req.on('end', () => {
+    const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+    fake.seen.push([req.method, req.url, Buffer.concat(chunks).toString()]);
+    if (req.url === '/auth/v1/user') {
+      const who = { 'Bearer a.b.asha': { id: 'u1', email: 'Asha.New@example.com', email_confirmed_at: '2026-12-27' }, 'Bearer a.b.bibek': { id: 'u2', email: 'taken@example.com', email_confirmed_at: '2026-12-27' }, 'Bearer a.b.unproven': { id: 'u3', email: 'x@example.com' } }[req.headers.authorization];
+      return who ? send(200, who) : send(401, {});
+    }
+    if (req.url === '/rest/v1/rpc/kavach_scams') return send(200, { ['a'.repeat(64)]: 3 });
+    if (req.url === '/rest/v1/rpc/kavach_report') return send(200, 'ok');
+    return send(404, {});
+  });
+});
+fake.seen = [];
+
 before(async () => {
-  const api = createApi(store = new Store(file), { ipHeader: 'x-real-ip', confirmed: async () => confirmed });
+  await new Promise((done) => fake.listen(0, '127.0.0.1', done));
+  fake.url = `http://127.0.0.1:${fake.address().port}`;
+  const api = createApi(store = new Store(file), { ipHeader: 'x-real-ip', confirmed: async () => confirmed, project: { url: fake.url, key: 'sb_publishable_test' } });
   server.on('request', async (req, res) => (await api(req, res)) || res.writeHead(404).end());
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => {
   server.close();
+  fake.close();
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -250,4 +270,53 @@ test('a slow or broken Supabase never breaks the site', async () => {
     fake.closeAllConnections();
     fake.close();
   }
+});
+
+test('an emailed sign-in opens an account, and the same person comes back to it', async () => {
+  const asha = person();
+  const first = await asha('POST', '/auth/email', { token: 'a.b.asha' });
+  assert.equal(first.status, 200);
+  assert.equal(first.user.email, 'asha.new@example.com');
+  assert.equal((await asha('GET', '/auth/me')).user.id, first.user.id);
+  await asha('POST', '/auth/logout', {});
+  assert.equal((await asha('GET', '/auth/me')).user, null);
+  assert.equal((await person()('POST', '/auth/email', { token: 'a.b.asha' })).user.id, first.user.id);
+  assert.ok(!readFileSync(file, 'utf8').includes('a.b.asha'), 'the token must not be kept');
+  assert.equal(first.user.hasPassword, false);
+  const again = person();
+  await again('POST', '/auth/email', { token: 'a.b.asha' });
+  assert.equal((await again('POST', '/account/delete', { password: '' })).status, 403);
+  assert.equal((await again('POST', '/account/password', { next: 'a first long phrase' })).status, 200);
+  assert.equal((await again('POST', '/account/password', { next: 'a second long phrase' })).status, 403);
+  assert.equal((await again('POST', '/account/delete', { password: 'a first long phrase' })).status, 200);
+  for (const token of ['a.b.nobody', 'a.b.unproven']) assert.equal((await person()('POST', '/auth/email', { token })).status, 401);
+  assert.equal((await person()('POST', '/auth/email', { token: 'nonsense' })).status, 400);
+});
+
+test('proving an address closes the door of whoever took it with a password', async () => {
+  const squatter = person();
+  await squatter('POST', '/auth/register', join_('taken'));
+  const owner = person();
+  assert.equal((await owner('POST', '/auth/email', { token: 'a.b.bibek' })).status, 200);
+  assert.equal((await squatter('GET', '/auth/me')).user, null);
+  assert.equal((await person()('POST', '/auth/login', join_('taken'))).status, 401);
+});
+
+test('health, scams and reports', async () => {
+  const anyone = person();
+  assert.equal((await anyone('GET', '/health')).ok, true);
+  const live = await anyone('GET', '/health?live=1');
+  assert.deepEqual([live.ok, live.database.confirmed], [true, 1]);
+  confirmed = null;
+  assert.equal((await anyone('GET', '/scams')).status, 503);
+  confirmed = { ['b'.repeat(64)]: 4 };
+  assert.equal((await anyone('GET', '/scams')).count, 1);
+  confirmed = null;
+  const hash = 'c'.repeat(64);
+  assert.equal((await anyone('POST', '/report', { hash, kind: 'link' })).ok, true);
+  assert.deepEqual(JSON.parse(fake.seen.at(-1)[2]), { p_hash: hash, p_kind: 'link' });
+  for (const bad of [{ hash: 'https://evil.top', kind: 'link' }, { hash, kind: 'person' }, { hash, kind: 'link', phone: '9841234567' }, {}]) assert.equal((await anyone('POST', '/report', bad)).status, 400);
+  const busy = { 'x-real-ip': '203.0.113.77' };
+  for (let i = 0; i < 10; i++) await anyone('POST', '/report', { hash, kind: 'link' }, busy);
+  assert.equal((await anyone('POST', '/report', { hash, kind: 'link' }, busy)).status, 429);
 });

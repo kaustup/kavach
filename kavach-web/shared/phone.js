@@ -1,4 +1,4 @@
-/* Phone numbers: tidying them into one form, so reports about the same number add up. */
+// Phone numbers: tidying them into one form, so reports about the same number add up.
 
 const DEVANAGARI = '०१२३४५६७८९';
 
@@ -12,7 +12,7 @@ export const CATEGORIES = [
   { id: 'other', label: 'Something else' },
 ];
 
-/** Returns { key, display, type } or null. Types: mobile, landline, foreign, short. */
+// Returns { key, display, type } or null. Types: mobile, landline, foreign, short.
 export function parseNumber(input) {
   const ascii = String(input ?? '').trim().replace(/[०-९]/g, (d) => DEVANAGARI.indexOf(d));
   if (!ascii || /[^\d\s()+.-]/.test(ascii) || ascii.lastIndexOf('+') > 0) return null;
@@ -41,7 +41,7 @@ export function parseNumber(input) {
   return null;
 }
 
-/** Turns a number and its report count into something a person can act on. */
+// Turns a number and its report count into something a person can act on.
 export function rateNumber(type, reports, people = 0) {
   if (reports >= 3) return { verdict: 'danger', headline: 'Several people reported this number', detail: 'Do not answer or call back. Reports come from Kavach users and are not checked by the police.' };
   if (people > 0) return { verdict: 'careful', headline: 'People reported this number', detail: `${people === 1 ? 'One person' : `${people} people`} on Kavach reported it from the app or this site. Let it ring out unless you know who it is. Nobody has checked their reports.` };

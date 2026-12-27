@@ -1,6 +1,6 @@
-/* The hero animation: paper ribbons sweeping across the stage, two of them carrying messages,
-   links and codes that turn from grey to checked where the ribbon twists over, at the middle of the stage.
-   Every other ribbon shows its dark back wherever it passes behind the headline. */
+// The hero animation: paper ribbons sweeping across the stage, two of them carrying messages,
+// links and codes that turn from grey to checked where the ribbon twists over, at the middle of
+// the stage. Every other ribbon shows its dark back wherever it passes behind the headline.
 
 const TAU = Math.PI * 2;
 const SAMPLES = 84;
@@ -8,12 +8,13 @@ const SAMPLES = 84;
 const clamp = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
 const smooth = (n) => { const c = clamp(n); return c * c * (3 - 2 * c); };
 const easeOut = (n) => 1 - (1 - clamp(n)) ** 4;
-/** Overshoots a little before it settles on 1. */
+// Overshoots a little before it settles on 1.
 const pop = (n) => { const c = clamp(n) - 1; return 1 + 2.7 * c ** 3 + 1.7 * c ** 2; };
 
-/* Control points are [x, y, width]: x and y as fractions of the stage, width in design pixels.
-   `twists` are the places along the ribbon where it turns over; `colors` has one entry per stretch
-   between them, and `layers` says how high each stretch is stacked, which is what weaves them. */
+// Control points are [x, y, width]: x and y as fractions of the stage, width in design pixels.
+// `twists` are the places along the ribbon where it turns over; `colors` has one entry per
+// stretch between them, and `layers` says how high each stretch is stacked, which is what
+// weaves them.
 const WIDE = {
   size: [1344, 729],
   item: 0.96,
@@ -50,7 +51,7 @@ const TALL = {
   ],
 };
 
-/* ---------- ribbons ---------- */
+// ribbons
 
 function spline(a, b, c, d, t) {
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -61,7 +62,8 @@ const makeTrack = () => ({
   ny: new Float64Array(SAMPLES + 1), half: new Float64Array(SAMPLES + 1), at: new Float64Array(SAMPLES + 1), length: 0,
 });
 
-/** Works out where a ribbon is at time t: centre line, normals, half width and distance along it (0 to 1). */
+// Works out where a ribbon is at time t: centre line, normals, half width and distance along it
+// (0 to 1).
 function trace(track, ribbon, w, h, unit, t) {
   const { pts, sway, rate, phase } = ribbon;
   const last = pts.length - 1;
@@ -100,7 +102,7 @@ function locate(track, at) {
   return spot;
 }
 
-/** 1 when the ribbon lies flat, 0 when it is edge on, -1 when it shows its back. */
+// 1 when the ribbon lies flat, 0 when it is edge on, -1 when it shows its back.
 function facing(ribbon, track, at, unit) {
   const reach = (ribbon.items ? 250 : 420) * unit / track.length;
   let turns = 0;
@@ -125,7 +127,7 @@ function drawStretch(ctx, ribbon, track, index, reveal, unit) {
   ctx.fill();
 }
 
-/* ---------- things to check, each drawn about 100 units across ---------- */
+// things to check, each drawn about 100 units across
 
 function box(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -148,7 +150,7 @@ function tick(ctx, scale, width, progress) {
 const guardShape = new Path2D('M0 -44C12 -35 26 -31 40 -31V-3C40 20 24 36 0 44C-24 36 -40 20 -40 -3V-31C-26 -31 -12 -35 0 -44Z');
 
 const ITEMS = [
-  /* The guard: waits with its eyes open, then ticks itself. */
+  // The guard: waits with its eyes open, then ticks itself.
   function guard(ctx, tone, done) {
     ctx.fillStyle = ctx.strokeStyle = tone.body;
     ctx.lineWidth = 10;
@@ -161,7 +163,7 @@ const ITEMS = [
     box(ctx, 10, -15, 10, 21, 5);
     ctx.fill();
   },
-  /* A text message: its lines give way to a tick. */
+  // A text message: its lines give way to a tick.
   function message(ctx, tone, done) {
     ctx.fillStyle = tone.body;
     box(ctx, -62, -46, 124, 80, 26);
@@ -180,7 +182,7 @@ const ITEMS = [
     box(ctx, -40, -3, 50, 11, 5.5);
     ctx.fill();
   },
-  /* A one-time code: the digits hide themselves. */
+  // A one-time code: the digits hide themselves.
   function code(ctx, tone, done) {
     ctx.fillStyle = tone.body;
     box(ctx, -84, -38, 168, 76, 26);
@@ -198,7 +200,7 @@ const ITEMS = [
       ctx.fill();
     });
   },
-  /* A padlock that clicks shut. */
+  // A padlock that clicks shut.
   function lock(ctx, tone, done) {
     const open = 1 - pop(done * 1.8);
     ctx.strokeStyle = tone.body;
@@ -218,7 +220,7 @@ const ITEMS = [
     box(ctx, -5, -13, 10, 24, 5);
     ctx.fill();
   },
-  /* A phone. */
+  // A phone.
   function phone(ctx, tone, done) {
     ctx.fillStyle = tone.body;
     box(ctx, -36, -58, 72, 116, 20);
@@ -236,7 +238,7 @@ const ITEMS = [
     box(ctx, 5, -11, 8, 18, 4);
     ctx.fill();
   },
-  /* A web address: the marker runs to the end and ticks. */
+  // A web address: the marker runs to the end and ticks.
   function link(ctx, tone, done) {
     const x = -46 + 92 * smooth(done * 1.3);
     ctx.fillStyle = tone.body;
@@ -280,14 +282,12 @@ function drawItems(ctx, ribbon, track, index, reveal, scene, unit, flow, palette
   }
 }
 
-/* ---------- the frame ---------- */
+// the frame
 
 const tracks = Array.from({ length: 6 }, makeTrack);
 
-/**
- * Draws one frame. t: seconds of sway, flow: laps the items have travelled,
- * intro: seconds since the ribbons started sweeping in.
- */
+// Draws one frame. t: seconds of sway, flow: laps the items have travelled, intro: seconds
+// since the ribbons started sweeping in.
 export function drawScene(ctx, w, h, palette, t, flow, intro) {
   const scene = w / h > 1.15 ? WIDE : TALL;
   const unit = Math.min(w / scene.size[0], h / scene.size[1]);

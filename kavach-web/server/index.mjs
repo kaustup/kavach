@@ -3,12 +3,14 @@ import { createServer } from 'node:http';
 import { pipeline } from 'node:stream';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_FILE } from '../shared/app.js';
 import { PROJECT } from '../shared/reports.js';
 import { createApi } from './api.mjs';
 import { confirmedList } from './confirmed.mjs';
 import { Store } from './store.mjs';
 
-/* One process serves the site and its API. `npm run dev` adds Vite's live reload; `npm start` serves dist/. */
+// One process serves the site and its API. `npm run dev` adds Vite's live reload; `npm start`
+// serves dist/.
 
 const root = resolve(fileURLToPath(import.meta.url), '../..');
 const dev = process.argv.includes('--dev');
@@ -19,14 +21,20 @@ const host = process.env.HOST || '127.0.0.1';
 const dist = join(root, 'dist');
 
 const store = new Store(resolve(root, process.env.DATA_FILE || 'data/kavach.json'));
-const api = createApi(store, { confirmed: confirmedList(), secureCookies: tunnel || proxy || process.env.SECURE_COOKIES === '1', ipHeader: tunnel ? 'cf-connecting-ip' : proxy ? 'x-real-ip' : null });
+const apk = () => {
+  const file = join(dist, APP_FILE);
+  return existsSync(file) ? { file: APP_FILE, bytes: statSync(file).size } : null;
+};
+const api = createApi(store, { confirmed: confirmedList(), project: PROJECT, apk, secureCookies: tunnel || proxy || process.env.SECURE_COOKIES === '1', ipHeader: tunnel ? 'cf-connecting-ip' : proxy ? 'x-real-ip' : null });
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.apk': 'application/vnd.android.package-archive' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.apk': 'application/vnd.android.package-archive' };
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  ...(proxy || tunnel ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
 };
 const CSP = [
   "default-src 'self'",

@@ -3,12 +3,24 @@ import { SAFETY_ITEMS } from '../../shared/content.js';
 import { MAX_LENGTH } from '../../shared/scan.js';
 import Ribbons from '../home/hero/Ribbons.jsx';
 import { ago } from '../lib.js';
+import { usePlus } from '../plus.js';
 import { Verdict, VERDICT_NAMES } from './ui.jsx';
 
 const WALL = 24;
 
+// What this account holds, as a text file. Only real counts, and none of the messages
+// themselves.
+function saveReport(lines) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));
+  link.download = `kavach-report-${new Date().toISOString().slice(0, 10)}.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 export default function Overview({ user, data, checkMessage }) {
   const rush = useRef(false);
+  const plus = usePlus();
   const [text, setText] = useState('');
   const { checks, blocked, incidents, safety } = data;
   const caught = checks.filter((check) => check.verdict === 'danger').length;
@@ -42,6 +54,13 @@ export default function Overview({ user, data, checkMessage }) {
             {Array.from({ length: Math.max(0, WALL - checks.length) }, (_, i) => <span key={i} className="empty" />)}
           </div>
           <p className="muted">{checks.length ? `${checks.length} checked, ${caught} with scam signs. Last one: ${ago(checks[0].createdAt).toLowerCase()}.` : 'Nothing checked yet. Each check fills one square.'}</p>
+          {plus
+            ? <button type="button" className="button after" onClick={() => saveReport([
+              'Kavach safety report', new Date().toLocaleDateString('en-GB', { dateStyle: 'long' }), '',
+              `Messages and links checked: ${checks.length}`, `With scam signs: ${caught}`, `Safety steps done: ${done} of ${SAFETY_ITEMS.length}`,
+              `Numbers to block: ${blocked.length}`, `Reports not sent yet: ${open}`, '', 'Counts from this account. No red flags is not a guarantee.', 'Made with the Kavach Plus demo.',
+            ])}>Safety report</button>
+            : <a className="button quiet after" href="/plus">Report with Plus</a>}
         </section>
 
         <a className="panel sky link-panel" href="/dashboard/safety">

@@ -22,7 +22,7 @@ export function Icon({ name, size = 20 }) {
   );
 }
 
-/** The coloured header of a dashboard page. Its drawing plays once on arrival, then on hover. */
+// The coloured header of a dashboard page. Its drawing plays once on arrival, then on hover.
 export function Banner({ title, intro, tone, Art, frame = 'kv-scene', center, top }) {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -75,7 +75,7 @@ export function CopyButton({ text, label = 'Copy' }) {
   return <button type="button" className="button quiet" onClick={copy}><Icon name={state === 'Copied' ? 'check' : 'copy'} /><span aria-live="polite">{state || label}</span></button>;
 }
 
-/** Asks once more before it does something that cannot be undone. */
+// Asks once more before it does something that cannot be undone.
 export function ConfirmButton({ children, confirm, onConfirm, className = 'button quiet', ...props }) {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
@@ -90,7 +90,7 @@ export function ConfirmButton({ children, confirm, onConfirm, className = 'butto
   );
 }
 
-/** Runs an action, keeping track of whether it is busy and what went wrong. */
+// Runs an action, keeping track of whether it is busy and what went wrong.
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

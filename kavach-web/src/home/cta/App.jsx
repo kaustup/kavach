@@ -1,4 +1,4 @@
-import { Guard, Shield } from '../brand.jsx';
+import { APP_FILE, Guard, Shield } from '../brand.jsx';
 import ShieldField from './ShieldField.jsx';
 
 export default function App({ auth }) {
@@ -15,6 +15,7 @@ export default function App({ auth }) {
           <Shield size={26} />
           {auth.signedIn ? 'Open dashboard' : 'Create an account'}
         </button>
+        <a className="plans" href={APP_FILE} download>Download the Android app</a>
         <a className="plans" href="/try">Try it without an account</a>
       </div>
     </section>

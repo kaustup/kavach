@@ -153,6 +153,9 @@
     white-space: nowrap;
   }
   .legal a { display: flex; align-items: center; gap: 4px; min-height: 40px; color: var(--ink); font-weight: 500; }
+  .live { display: flex; align-items: center; gap: 8px; white-space: normal; }
+  .live::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #0E9A6B; }
+  .live.is-off::before { background: #F2B33D; }
   .legal svg { margin-right: -3px; transform: rotate(-45deg); transition: transform 0.4s var(--ease); }
 
   /* The name, die-cut out of the card's bottom edge so the page shows through */

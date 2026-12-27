@@ -2,7 +2,13 @@
 <resources>
     <string name="app_name">Kavach</string>
     <string name="check">Check with Kavach</string>
+    <string name="check_file">Check file with Kavach</string>
+    <string name="safe_tile">Safe Mode</string>
+    <string name="panic_tile">Kavach Panic</string>
     <string name="message_guard">Kavach message warnings</string>
     <string name="call_guard">Kavach call blocking</string>
     <string name="tile">Check copied text</string>
+    <string name="screen_guard">Kavach screen guard</string>
+    <string name="screen_guard_short">Warns when your screen shows a scam</string>
+    <string name="screen_guard_about">Kavach reads the text and pictures on your screen while a chat, browser or gallery is open, and warns you when it looks like a scam.\n\nIt never reads passwords or what you type, and it leaves wallets and banks alone. Everything is checked on this phone. Pictures of the screen are thrown away right after reading. With Download Guard on, it also notices the install page and warns you there. Volume up, down, up opens the panic page; no other key is noticed and none is kept. Kavach does not press anything for you.\n\nScreen ma thagi dekhiye Kavach le sachet garauchha. Password ra PIN kahile padhdaina.</string>
 </resources>

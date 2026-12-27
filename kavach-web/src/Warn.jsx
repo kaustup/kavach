@@ -2,7 +2,7 @@ import { useState } from 'react';
 import './warn.css';
 import { sendReports } from './lib.js';
 
-/** Reports a checked link to everyone on Kavach, after showing exactly what is sent. */
+// Reports a checked link to everyone on Kavach, after showing exactly what is sent.
 export default function Warn({ subjects }) {
   const [step, setStep] = useState('idle'); // idle, asking, sending, done
   const [error, setError] = useState('');

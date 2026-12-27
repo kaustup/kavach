@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CYBER_BUREAU, HELPLINES } from '../../../shared/nepal.js';
+import { api } from '../../lib.js';
 import { ArrowUpRight, Shield } from '../brand.jsx';
 
-/** An oversized checkbox. It ticks on hover or focus, and pops before it acts on click. */
+// An oversized checkbox. It ticks on hover or focus, and pops before it acts on click.
 function ReadyCheck({ hint, onConfirm }) {
   const [ticked, setTicked] = useState(false);
   const timers = useRef([]);
@@ -42,6 +43,19 @@ function Column({ title, children }) {
   );
 }
 
+// Whether the shared list answers right now, and how many scams are on it. Both come from the
+// server, also when the count is 0.
+function Live() {
+  const [live, setLive] = useState(null);
+  useEffect(() => { api('GET', '/health?live=1').then((answer) => setLive(answer.database), () => setLive({ ok: false })); }, []);
+  if (!live) return null;
+  return (
+    <span className={`live${live.ok ? '' : ' is-off'}`}>
+      {live.ok ? `Shared list live, ${live.confirmed} confirmed ${live.confirmed === 1 ? 'scam' : 'scams'}` : 'Shared list not answering. Checks still work.'}
+    </span>
+  );
+}
+
 export default function App({ auth }) {
   const start = () => (auth.signedIn ? auth.dashboard() : auth.signup());
   const startLabel = auth.signedIn ? 'Open dashboard' : 'Create an account';
@@ -70,6 +84,7 @@ export default function App({ auth }) {
           <Column title="Kavach">
             <li><a href="/features">Tools</a></li>
             <li><a href="/try">Try it</a></li>
+            <li><a href="/plus">Kavach Plus</a></li>
             <li><a href="/privacy">Privacy</a></li>
           </Column>
           <Column title="Call for help">
@@ -93,6 +108,7 @@ export default function App({ auth }) {
 
         <div className="legal">
           <span>© 2026 Kavach</span>
+          <Live />
           <a href="/">Back to top <ArrowUpRight width="18" height="18" /></a>
         </div>
 

@@ -58,13 +58,40 @@ function checkName(value) {
   return name;
 }
 
-/** Builds the /api handler. Returns false when the path is not an API path. */
-export function createApi(store, { secureCookies = false, ipHeader = null, confirmed = async () => null } = {}) {
+// Builds the /api handler. Returns false when the path is not an API path.
+export function createApi(store, { secureCookies = false, ipHeader = null, confirmed = async () => null, project = null, apk = () => null } = {}) {
   const { data } = store;
   const loginTries = new Limiter(8, 15 * 60_000);
   const accountTries = new Limiter(50, 60 * 60_000); // For one account, from everywhere together.
   const signups = new Limiter(20, 60 * 60_000);
   const writes = new Limiter(120, 60_000);
+  const reporting = new Limiter(10, 60 * 60_000);
+  const lookups = new Limiter(30, 60_000);
+  const started = Date.now();
+  let live = null; // The last look at the database, so that many visitors cost one question.
+
+  async function askProject(path, { token, ...options } = {}) {
+    if (!project) throw new HttpError(503, 'Shared reports are not set up here.');
+    try {
+      return await fetch(`${project.url}${path}`, {
+        ...options, redirect: 'error', signal: AbortSignal.timeout(5000),
+        headers: { apikey: project.key, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+    } catch {
+      throw new HttpError(503, 'The shared database is not answering. Try again later.');
+    }
+  }
+
+  async function lookLive() {
+    if (live && Date.now() - live.at < 15_000) return live.view;
+    const began = Date.now();
+    const view = await askProject('/rest/v1/rpc/kavach_scams').then(async (answer) => {
+      const list = answer.ok ? await answer.json() : null;
+      return { ok: Boolean(list), ms: Date.now() - began, confirmed: list ? Object.keys(list).length : null };
+    }).catch(() => ({ ok: false, ms: Date.now() - began, confirmed: null }));
+    live = { at: Date.now(), view };
+    return view;
+  }
 
   const cookie = (value, age) =>
     `kavach_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookies ? '; Secure' : ''}`;
@@ -93,7 +120,7 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
     for (const [key, session] of Object.entries(data.sessions)) if (session.userId === userId && key !== except) delete data.sessions[key];
   };
 
-  const userView = (user) => ({ id: user.id, name: user.name, email: user.email, keepHistory: user.keepHistory, createdAt: user.createdAt });
+  const userView = (user) => ({ id: user.id, name: user.name, email: user.email, keepHistory: user.keepHistory, createdAt: user.createdAt, hasPassword: Boolean(user.hash) });
   const own = (list, user) => list.filter((row) => row.userId === user.id).map(({ userId, ...row }) => row);
 
   async function numberView(key, display, type, user) {
@@ -133,7 +160,8 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
     if (data[name].length === before) throw new HttpError(404, 'That was already removed.');
   };
 
-  /* Each route: method, path pattern, needs an account?, handler({ user, body, param, req, res }). */
+  // Each route: method, path pattern, needs an account?, handler({ user, body, param, req, res
+  // }).
   const routes = [
     ['POST', /^\/auth\/register$/, false, async ({ body, res, ip }) => {
       if (!signups.allow(ip)) throw new HttpError(429, 'Too many new accounts from here. Try again in an hour.');
@@ -165,6 +193,63 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
       return { user: userView(user) };
     }],
 
+    // Signed in with an emailed link or code at Supabase. The token is checked there and not
+    // kept: from here on the site's own cookie counts.
+    ['POST', /^\/auth\/email$/, false, async ({ body, res, ip }) => {
+      if (!loginTries.allow(ip)) throw new HttpError(429, 'Too many tries. Wait 15 minutes and try again.');
+      const token = clean(body.token, 4000);
+      if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) throw new HttpError(400, 'That sign-in could not be read. Ask for a new email.');
+      const answer = await askProject('/auth/v1/user', { token });
+      const who = answer.ok ? await answer.json().catch(() => null) : null;
+      const email = clean(who?.email, 300).toLowerCase();
+      if (!who?.id || !who.email_confirmed_at || !isEmail(email)) throw new HttpError(401, 'That sign-in has run out. Ask for a new email.');
+      let user = data.users.find((row) => row.authId === who.id) ?? data.users.find((row) => row.email === email && !row.authId);
+      if (!user) {
+        needRoom();
+        user = { id: store.id(), name: email.split('@')[0].slice(0, 60), email, authId: who.id, keepHistory: true, safety: {}, createdAt: now() };
+        data.users.push(user);
+      } else if (!user.authId) {
+        // Nobody proved that they own the address when this account was made with a password. Now somebody did, so the old way in is closed.
+        user.authId = who.id;
+        delete user.salt;
+        delete user.hash;
+        endSessions(user.id);
+      }
+      openSession(res, user);
+      store.save();
+      return { user: userView(user) };
+    }],
+
+    ['GET', /^\/health$/, false, async ({ query, ip }) => {
+      const view = { ok: true, service: 'kavach-web', upSeconds: Math.round((Date.now() - started) / 1000), apk: apk() };
+      if (query.get('live') !== '1') return view;
+      if (!lookups.allow(ip)) throw new HttpError(429, 'Slow down a little and try again in a minute.');
+      const database = await lookLive();
+      return { ...view, ok: database.ok, database };
+    }],
+
+    // The confirmed scams as scrambled codes with the number of people, nothing else.
+    ['GET', /^\/scams$/, false, async () => {
+      const list = await confirmed();
+      if (!list) throw new HttpError(503, 'The shared list is not answering. Try again later.');
+      return { count: Object.keys(list).length, scams: list };
+    }],
+
+    // One report, as a scrambled code. The pages send theirs straight to the database, which
+    // counts connections; everything that comes this way counts as one connection there, so it
+    // can never confirm a scam alone.
+    ['POST', /^\/report$/, false, async ({ body, ip }) => {
+      if (!/^[0-9a-f]{64}$/.test(body.hash ?? '')) throw new HttpError(400, 'Send the SHA-256 code, never the link or number itself.');
+      if (!['link', 'number', 'file'].includes(body.kind)) throw new HttpError(400, 'kind must be link, number or file.');
+      if (Object.keys(body).some((name) => name !== 'hash' && name !== 'kind')) throw new HttpError(400, 'Only hash and kind are taken.');
+      if (!reporting.allow(ip)) throw new HttpError(429, 'That is enough reports for now. Try again in an hour.');
+      const answer = await askProject('/rest/v1/rpc/kavach_report', { method: 'POST', body: JSON.stringify({ p_hash: body.hash, p_kind: body.kind }) });
+      const word = await answer.json().catch(() => null);
+      if (word === 'limit') throw new HttpError(429, 'That is enough reports for today. Try again tomorrow.');
+      if (!answer.ok || word !== 'ok') throw new HttpError(502, 'The shared database did not take that report.');
+      return { ok: true };
+    }],
+
     ['POST', /^\/auth\/logout$/, false, async ({ req, res }) => {
       const key = sessionKey(req);
       res.setHeader('Set-Cookie', cookie('', 0));
@@ -193,7 +278,8 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
     ['POST', /^\/account\/password$/, true, async ({ user, body, req, ip }) => {
       const key = `${ip} ${user.email}`;
       if (!loginTries.allow(key)) throw new HttpError(429, 'Too many tries. Wait 15 minutes and try again.');
-      if (!(await verifyPassword(String(body.current ?? '').slice(0, 200), user.salt, user.hash))) throw new HttpError(403, 'Your current password is not right.');
+      // Whoever signed in by email has none yet and may set a first one.
+      if (user.hash && !(await verifyPassword(String(body.current ?? '').slice(0, 200), user.salt, user.hash))) throw new HttpError(403, 'Your current password is not right.');
       Object.assign(user, await hashPassword(checkPassword(body.next)));
       loginTries.clear(key);
       endSessions(user.id, sessionKey(req));
@@ -203,7 +289,9 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
     ['POST', /^\/account\/delete$/, true, async ({ user, body, res, ip }) => {
       const key = `${ip} ${user.email}`;
       if (!loginTries.allow(key)) throw new HttpError(429, 'Too many tries. Wait 15 minutes and try again.');
-      if (!(await verifyPassword(String(body.password ?? '').slice(0, 200), user.salt, user.hash))) throw new HttpError(403, 'That password is not right.');
+      // Whoever has no password types the email address instead.
+      const sure = user.hash ? await verifyPassword(String(body.password ?? '').slice(0, 200), user.salt, user.hash) : clean(body.password, 300).toLowerCase() === user.email;
+      if (!sure) throw new HttpError(403, user.hash ? 'That password is not right.' : 'That is not the email address of this account.');
       for (const name of ['checks', 'numberReports', 'blocked', 'incidents']) data[name] = data[name].filter((row) => row.userId !== user.id);
       data.users = data.users.filter((row) => row.id !== user.id);
       endSessions(user.id);
@@ -315,9 +403,9 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
   }
 
   return async function handle(req, res) {
-    let pathname;
+    let pathname, query;
     try {
-      ({ pathname } = new URL(req.url, 'http://local'));
+      ({ pathname, searchParams: query } = new URL(req.url, 'http://local'));
     } catch {
       send(res, 400, { error: 'That address could not be read.' });
       return true;
@@ -344,7 +432,7 @@ export function createApi(store, { secureCookies = false, ipHeader = null, confi
       // The account may have been closed while a slow request was still arriving.
       user = currentUser(req);
       if (needsAccount && !user) throw new HttpError(401, 'Log in first.');
-      const result = await run({ req, res, user, body, ip, param: pattern.exec(path)[1] });
+      const result = await run({ req, res, user, body, ip, query, param: pattern.exec(path)[1] });
       if (method !== 'GET' && needsAccount) store.save();
       send(res, 200, result);
     } catch (error) {

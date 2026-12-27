@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.KavachModel
 import com.example.data.Engine
+import com.example.data.FamilyStore
 import com.example.data.Kind
 import com.example.data.Lang
 import com.example.data.PhoneNumber
@@ -66,7 +68,7 @@ fun rememberPicturePicker(model: KavachModel): () -> Unit {
     return { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 }
 
-/** Google's own scanner does the looking, so Kavach needs no camera permission. */
+// Google's own scanner does the looking, so Kavach needs no camera permission.
 @Composable
 fun rememberQrScanner(model: KavachModel): () -> Unit {
     val context = LocalContext.current
@@ -74,7 +76,7 @@ fun rememberQrScanner(model: KavachModel): () -> Unit {
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         GmsBarcodeScanning.getClient(context, options).startScan()
             .addOnSuccessListener { code -> code.rawValue?.let(model::check) }
-            .addOnFailureListener { model.notice = T("The scanner is not ready. Try again in a minute, or use a screenshot.", "स्क्यानर तयार छैन। एक मिनेटपछि प्रयास गर्नुहोस् वा स्क्रिनसट प्रयोग गर्नुहोस्।") }
+            .addOnFailureListener { model.notice = T("Scanner not ready. Use a screenshot.", "स्क्यानर तयार छैन। स्क्रिनसट लिनुहोस्।") }
     }
 }
 
@@ -83,6 +85,9 @@ private val SAMPLES = listOf(
     T("Job offer", "जागिर") to T("Part time job! Earn Rs 5000 daily from home. Registration fee Rs 500. Message us on Telegram.", "घरमै बसेर दैनिक कमाइ रु ५०००! दर्ता दस्तुर रु ५०० मात्र। Message us on Telegram."),
     T("Real one", "साँचो") to T("Your OTP is 482913. Do not share it with anyone.", "तपाईंको OTP 482913 हो। कसैलाई नदिनुहोस्।"),
 )
+
+// The examples on the check page. Trying one is not counted as a real check.
+fun isSample(text: String) = SAMPLES.any { (_, sample) -> text.trim() == sample.en || text.trim() == sample.ne }
 
 @Composable
 fun CheckScreen(model: KavachModel, open: (String) -> Unit) {
@@ -93,40 +98,40 @@ fun CheckScreen(model: KavachModel, open: (String) -> Unit) {
     val qr = rememberQrScanner(model)
     val paste = rememberPaste(model)
     LaunchedEffect(model.begin) {
-        val begin = model.begin ?: return@LaunchedEffect
+        val begin = model.begin?.takeIf { it == "qr" || it == "picture" } ?: return@LaunchedEffect
         model.begin = null
         if (begin == "qr") qr() else picture()
     }
 
     Page(t("Check it", "जाँच्नुहोस्"), tabs = true) {
-        Panel(padding = 16.dp) {
+        Panel(padding = 18.dp) {
             Field(
-                model.draft, { model.draft = it.take(Scanner.MAX_LENGTH) }, t("Message, link or phone number", "सन्देश, लिंक वा फोन नम्बर"),
-                hint = t("Paste a message, link or phone number", "सन्देश, लिंक वा फोन नम्बर टाँस्नुहोस्"), lines = 5, showLabel = false,
+                model.draft, { model.draft = it.take(Scanner.MAX_LENGTH) }, t("Message, link or number", "सन्देश, लिंक वा नम्बर"),
+                hint = t("Message, link or number", "सन्देश, लिंक वा नम्बर"), lines = 5, showLabel = false,
             )
             Gap(12.dp)
             if (model.draft.isBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(t("Paste", "टाँस्नुहोस्"), paste, Modifier.weight(1f), Glyph.PASTE)
-                    RoundButton(Glyph.PICTURE, t("Check a screenshot", "स्क्रिनसट जाँच्नुहोस्"), picture, Modifier.padding(3.dp))
-                    RoundButton(Glyph.QR, t("Scan a QR code", "QR कोड स्क्यान गर्नुहोस्"), qr, Modifier.padding(3.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pill(t("Paste", "टाँस्ने"), paste, Modifier.weight(1f), Glyph.PASTE)
+                    RoundButton(Glyph.UPLOAD, t("Check a screenshot", "स्क्रिनसट जाँच्नुहोस्"), picture, Modifier.padding(5.dp))
+                    RoundButton(Glyph.QR, t("Check a QR code", "QR कोड जाँच्नुहोस्"), { open("qr") }, Modifier.padding(5.dp))
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(t("Check it", "जाँच्नुहोस्"), { model.check(model.draft) }, Modifier.weight(1f))
-                    Pill(t("Clear", "मेट्नुहोस्"), { model.draft = "" }, quiet = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pill(t("Check it", "जाँच्नुहोस्"), { model.check(model.draft) }, Modifier.weight(1f), glyph = Glyph.SEARCH)
+                    Pill(t("Clear", "मेट्नुहोस्"), { model.draft = "" }, quiet = true, glyph = Glyph.CLOSE)
                 }
             }
         }
         if (model.reading) {
-            Panel(Butter) {
+            Panel(SoftWarn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(color = Ink)
-                    Text(t("Reading the picture on your phone", "तस्बिर फोनमै पढ्दैछ"), style = Type.strong)
+                    Text(t("Reading picture", "तस्बिर पढ्दैछ"), style = Type.strong)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(t("Try one:", "नमुना:"), style = Type.small, color = LocalTone.current.quiet)
             SAMPLES.forEach { (name, text) ->
                 Text(name[lang], Modifier.clip(CircleShape).background(LocalTone.current.well).clickable(role = Role.Button) { model.draft = text[lang] }.padding(horizontal = 16.dp, vertical = 12.dp), style = Type.strong)
@@ -138,7 +143,7 @@ fun CheckScreen(model: KavachModel, open: (String) -> Unit) {
             Gap(6.dp)
             if (checks.isEmpty()) {
                 Text(
-                    if (settings.keepHistory) t("What you check shows up here. Only on this phone.", "जाँचेका कुरा यहाँ देखिन्छन्। यही फोनमा मात्र।") else t("History is off. You can turn it on in Settings.", "इतिहास बन्द छ। सेटिङबाट चालु गर्न सकिन्छ।"),
+                    if (settings.keepHistory) t("No checks yet.", "अझै जाँच छैन।") else t("History is off.", "इतिहास बन्द छ।"),
                     Modifier.padding(4.dp), style = Type.body, color = LocalTone.current.quiet,
                 )
             }
@@ -160,12 +165,12 @@ fun CheckScreen(model: KavachModel, open: (String) -> Unit) {
     }
 }
 
-/** The risk score as a bar, with the points where it turns suspicious and dangerous. */
+// The risk score as a bar, with the points where it turns suspicious and dangerous.
 @Composable
 private fun RiskBar(score: Int) {
     val tone = LocalTone.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(t("Risk $score of 100", "जोखिम १०० मा ${score.ne}"), style = Type.strong)
+        Text(t("Risk $score/100", "जोखिम ${score.ne}/१००"), style = Type.strong)
         Canvas(Modifier.fillMaxWidth().height(14.dp)) {
             val round = CornerRadius(size.height / 2)
             drawRoundRect(tone.well, cornerRadius = round)
@@ -175,24 +180,25 @@ private fun RiskBar(score: Int) {
     }
 }
 
-/** Reports what was checked to other Kavach users, after showing exactly what is sent. */
+// Reports what was checked to other Kavach users, after showing exactly what is sent.
 @Composable
 private fun WarnOthers(model: KavachModel, subjects: List<Subject>) {
     val context = LocalContext.current
     var asking by remember(subjects) { mutableStateOf(false) }
     var done by remember(subjects) { mutableStateOf(subjects.all { Shared.hasReported(context, it) }) }
-    if (done) return Pill(t("You reported this", "तपाईंले रिपोर्ट गर्नुभयो"), {}, Modifier.fillMaxWidth(), Glyph.TICK, quiet = true, enabled = false)
-    if (!asking) return Pill(t("Report to other Kavach users", "अरू कवच प्रयोगकर्तालाई रिपोर्ट"), { asking = true }, Modifier.fillMaxWidth(), Glyph.REPORT, quiet = true)
+    if (done) return Pill(t("Reported", "रिपोर्ट भयो"), {}, Modifier.fillMaxWidth(), Glyph.TICK, quiet = true, enabled = false)
+    if (!asking) return Pill(t("Report scam", "ठगी रिपोर्ट"), { asking = true }, Modifier.fillMaxWidth(), Glyph.FLAG, quiet = true)
     Panel {
         Text(t("Is this a scam?", "यो ठगी हो?"), Modifier.semantics { heading() }, style = Type.head)
         Gap(10.dp)
         subjects.forEach { Text(defused(it.value.removePrefix("+977")), style = Type.strong) }
         Gap(10.dp)
-        Text(t("Kavach sends a scrambled code of this. Not your message, name or number. Others are warned once enough people report the same thing.", "कवचले यसको कोड मात्र पठाउँछ। तपाईंको सन्देश, नाम वा नम्बर होइन। धेरैले उही कुरा रिपोर्ट गरेपछि अरूलाई चेतावनी जान्छ।"), style = Type.body, color = LocalTone.current.quiet)
+        Text(t("Hash only. Never your message.", "ह्यास मात्र। सन्देश जाँदैन।"), style = Type.body, color = LocalTone.current.quiet)
+        Details { Fine(t("Kavach sends a scrambled code of this. Not your message, name or number. Others are warned once enough people report the same thing.", "कवचले यसको कोड मात्र पठाउँछ। तपाईंको सन्देश, नाम वा नम्बर होइन। धेरैले उही कुरा रिपोर्ट गरेपछि अरूलाई चेतावनी जान्छ।")) }
         Gap(16.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(if (model.reporting) t("Sending", "पठाउँदै") else t("Yes, report", "हो, रिपोर्ट"), { model.report(subjects) { done = true } }, Modifier.weight(1f), enabled = !model.reporting)
-            Pill(t("Cancel", "रद्द"), { asking = false }, quiet = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Pill(if (model.reporting) t("Sending", "पठाउँदै") else t("Yes, report", "हो, रिपोर्ट"), { model.report(subjects) { done = true } }, Modifier.weight(1f), enabled = !model.reporting, glyph = Glyph.FLAG)
+            Pill(t("Cancel", "रद्द"), { asking = false }, quiet = true, glyph = Glyph.CLOSE)
         }
     }
 }
@@ -210,18 +216,27 @@ fun Result(model: KavachModel, open: (String) -> Unit, back: () -> Unit) {
         val tone = LocalTone.current
         Page(onBack = back) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(outcome.headline[lang], Modifier.weight(1f).semantics { heading(); liveRegion = LiveRegionMode.Assertive }, style = Type.huge)
-                Guard(when (outcome.verdict) { Verdict.DANGER -> Mood.CROSS; Verdict.CAREFUL -> Mood.WARN; Verdict.CLEAR -> Mood.TICK }, 112.dp, fill = Paper)
+                Fit(outcome.headline[lang], Type.huge, Modifier.weight(1f).semantics { heading(); liveRegion = LiveRegionMode.Assertive }, lines = 2)
+                Guard(when (outcome.verdict) { Verdict.DANGER -> Mood.CROSS; Verdict.CAREFUL -> Mood.WARN; Verdict.CLEAR -> Mood.TICK }, 112.dp)
             }
             outcome.payment?.let { payment ->
-                Panel {
+                Panel(modifier = Modifier.flip(checked, 120)) {
                     Text(t("This QR pays", "यो QR ले तिर्छ"), style = Type.small, color = LocalTone.current.quiet)
-                    Text(payment.name?.ifBlank { null } ?: t("No name in the code", "कोडमा नाम छैन"), style = Type.title)
+                    Text(payment.name?.ifBlank { null } ?: t("No name", "नाम छैन"), style = Type.title)
                     Gap(10.dp)
                     val amount = payment.amount?.let { NumberFormat.getInstance(Locale.forLanguageTag("en-IN")).format(it) }
-                    Text(amount?.let { t("Rs $it", "रु. $it") } ?: t("You type the amount", "रकम तपाईंले हाल्ने"), style = Type.strong)
+                    Text(amount?.let { t("Rs $it", "रु. $it") } ?: t("No amount set", "रकम तोकिएको छैन"), style = if (amount != null) Type.title else Type.strong)
                     val account = payment.account?.takeLast(4)?.let { t("account ending $it", "खाताको अन्त्य $it") }
                     Text(listOfNotNull(payment.city, payment.network, account).joinToString(", "), style = Type.small, color = LocalTone.current.quiet)
+                    if (outcome.verdict != Verdict.DANGER && !payment.name.isNullOrBlank()) {
+                        Gap(16.dp)
+                        Text(t("Is this the shop?", "पसल यही हो?"), style = Type.strong)
+                        Gap(10.dp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Pill(t("Yes", "हो"), { model.notice = T("Good. Check amount too.", "ठीक। रकम पनि हेर्नुहोस्।") }, Modifier.weight(1f), Glyph.TICK, quiet = true)
+                            Pill(t("No", "होइन"), { model.wrongShop() }, Modifier.weight(1f), Glyph.CLOSE, quiet = true)
+                        }
+                    }
                 }
             }
             if (outcome.score > 0) RiskBar(outcome.score)
@@ -230,39 +245,44 @@ fun Result(model: KavachModel, open: (String) -> Unit, back: () -> Unit) {
                 style = if (number != null) Type.head else Type.body, maxLines = 5, overflow = TextOverflow.Ellipsis,
             )
             if (official && number == null) {
-                Panel { Text(t("Every link here goes to the real ${outcome.official} address.", "यहाँका सबै लिंक ${outcome.official} को साँचो ठेगानामा जान्छन्।"), style = Type.strong) }
+                Panel { Text(t("Real ${outcome.official} link", "साँचो ${outcome.official} लिंक"), style = Type.strong) }
             }
             if (outcome.reasons.isNotEmpty()) Panel {
-                Text(if (outcome.verdict == Verdict.CLEAR) t("Worth knowing", "जान्न लायक") else t("Why", "किन"), style = Type.head)
-                outcome.reasons.forEach { reason ->
-                    Gap(16.dp)
-                    Text(reason.title[lang], style = Type.strong)
-                    Gap(2.dp)
-                    Text(reason.detail[lang], style = Type.body, color = LocalTone.current.quiet)
-                }
+                Text(if (outcome.verdict == Verdict.CLEAR) t("Good to know", "जान्नुहोस्") else t("Why", "किन"), style = Type.head)
+                Gap(12.dp)
+                Chips(outcome.reasons.take(3).map { it.title })
+                Gap(6.dp)
+                Details { outcome.reasons.forEach { reason -> Column { Text(reason.title[lang], style = Type.strong); Fine(reason.detail[lang]) } } }
             }
-            Panel(Night) {
+            Panel(Hero) {
                 Text(if (outcome.verdict == Verdict.CLEAR) t("Keep in mind", "याद राख्नुहोस्") else t("What to do", "के गर्ने"), style = Type.head)
-                outcome.advice.forEachIndexed { i, line ->
+                outcome.advice.take(3).forEachIndexed { i, line ->
                     Gap(14.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.clip(CircleShape).background(SkyBlue).padding(horizontal = 9.dp, vertical = 1.dp)) { Text(t("${i + 1}", (i + 1).ne), style = Type.strong, color = Ink) }
+                        Box(Modifier.clip(CircleShape).background(LocalTone.current.accent).padding(horizontal = 9.dp, vertical = 1.dp)) { Text(t("${i + 1}", (i + 1).ne), style = Type.strong, color = LocalTone.current.onAccent) }
                         Text(line[lang], style = Type.body)
                     }
                 }
             }
             if (number != null && !official) {
-                if (outcome.blocked) Pill(t("Unblock this number", "यो नम्बर अनब्लक गर्नुहोस्"), { model.unblock(number.key) }, Modifier.fillMaxWidth())
-                else if (number.type != PhoneNumber.Type.SHORT) Pill(t("Block this number", "यो नम्बर ब्लक गर्नुहोस्"), { model.block(number) }, Modifier.fillMaxWidth(), Glyph.BLOCK)
+                if (outcome.blocked) Pill(t("Unblock", "अनब्लक"), { model.unblock(number.key) }, Modifier.fillMaxWidth(), glyph = Glyph.TICK)
+                else if (number.type != PhoneNumber.Type.SHORT) Pill(t("Block", "ब्लक"), { model.block(number) }, Modifier.fillMaxWidth(), Glyph.BLOCK)
             }
-            if (outcome.kind == Kind.PAYMENT || outcome.verdict != Verdict.CLEAR && outcome.kind != Kind.NUMBER) FamilyPause(checked.text, outcome)
+            if (outcome.kind == Kind.PAYMENT || outcome.verdict != Verdict.CLEAR && outcome.kind != Kind.NUMBER) {
+                val family by FamilyStore.get(context).flow.collectAsStateWithLifecycle()
+                if (family.members.isNotEmpty()) Pill(t("Ask family", "परिवारलाई सोध्ने"), { open("family/ask") }, Modifier.fillMaxWidth(), Glyph.PHONE)
+                else {
+                    FamilyPause(checked.text, outcome)
+                    Pill(t("Family add garnu", "परिवार थप्नुहोस्"), { model.begin = "family/add"; open("family") }, Modifier.fillMaxWidth(), Glyph.PLUS, quiet = true)
+                }
+            }
             if (outcome.verdict != Verdict.CLEAR && outcome.kind != Kind.NUMBER && outcome.kind != Kind.PAYMENT) {
                 val warning = t("Watch out, Kavach says this looks like a scam:", "होसियार, कवचले यो ठगी जस्तो देखिन्छ भन्छ:")
                 Pill(t("Warn family", "परिवारलाई सचेत गराउनुहोस्"), { context.shareText("$warning\n\n${defused(checked.text)}") }, Modifier.fillMaxWidth(), Glyph.SHARE, quiet = true)
-                Pill(t("I already paid or shared a code", "मैले पैसा वा कोड दिइसकेँ"), { open("help") }, Modifier.fillMaxWidth(), quiet = true)
+                Pill(t("I was scammed", "म ठगिएँ"), { open("help") }, Modifier.fillMaxWidth(), quiet = true, glyph = Glyph.SIREN)
             }
             if (Shared.available && outcome.subjects.isNotEmpty()) WarnOthers(model, outcome.subjects)
-            if (outcome.kind != Kind.NUMBER) Text(t("Kavach uses written rules, so it can be wrong.", "कवचले लेखिएका नियम प्रयोग गर्छ, त्यसैले गल्ती हुन सक्छ।"), Modifier.padding(horizontal = 8.dp), style = Type.small, color = tone.quiet)
+            if (outcome.kind != Kind.NUMBER) Text(t("Not a guarantee. Kavach can be wrong.", "ग्यारेन्टी होइन। कवच गलत हुन सक्छ।"), Modifier.padding(horizontal = 4.dp), style = Type.small, color = tone.quiet)
         }
     }
 }

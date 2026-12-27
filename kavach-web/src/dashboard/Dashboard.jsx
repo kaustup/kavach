@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CYBER_BUREAU } from '../../shared/nepal.js';
 import { Guard, Wordmark } from '../home/brand.jsx';
 import { api, navigate } from '../lib.js';
+import { signOut } from '../signin.js';
 import Numbers from './Numbers.jsx';
 import Overview from './Overview.jsx';
 import Reports from './Reports.jsx';
@@ -25,7 +26,7 @@ export default function Dashboard({ path, user, setUser, onSignedOut }) {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState(''); // a message typed on the overview, carried to the scam check
 
-  /** Every page talks to the server through this, so a session that ended is noticed anywhere. */
+  // Every page talks to the server through this, so a session that ended is noticed anywhere.
   const call = useCallback(async (...args) => {
     try {
       return await api(...args);
@@ -55,7 +56,7 @@ export default function Dashboard({ path, user, setUser, onSignedOut }) {
     setDraft(text);
     navigate('/dashboard/scan');
   };
-  const logOut = () => api('POST', '/auth/logout', {}).then(onSignedOut, (problem) => setError(problem.message));
+  const logOut = () => api('POST', '/auth/logout', {}).then(signOut).then(onSignedOut, (problem) => setError(problem.message));
 
   return (
     <div className="kv-app">

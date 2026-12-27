@@ -7,7 +7,7 @@ const noise = (a, b) => {
   return n - Math.floor(n);
 };
 
-/** Shields stacked like armour, in a valley: low under the button, tall at the page edges. */
+// Shields stacked like armour, in a valley: low under the button, tall at the page edges.
 function layout(width) {
   const small = width < 768;
   const size = small ? 44 : 64;
@@ -41,7 +41,8 @@ function layout(width) {
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Decorative. Ticks itself in a wave on entry; tiles wake under the pointer, and a press sends a new wave. */
+// Decorative. Ticks itself in a wave on entry; tiles wake under the pointer, and a press sends
+// a new wave.
 export default function ShieldField() {
   const field = useRef(null);
   const started = useRef(false);

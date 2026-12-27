@@ -34,7 +34,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The guard's outline in a 100 x 100 box, the same one the website uses. */
+// The guard's outline in a 100 x 100 box, the same one the website uses.
 const val GUARD_PATH = "M50 9C61 17 74 21 87 21V48C87 70 72 85 50 92C28 85 13 70 13 48V21C26 21 39 17 50 9Z"
 private fun path(data: String) = PathParser().parsePathString(data).toPath()
 private val GuardShape by lazy { path(GUARD_PATH) }
@@ -81,9 +81,9 @@ private fun DrawScope.guard(fill: Color, face: Color, mood: Mood, open: Float = 
     }
 }
 
-/** The guard, Kavach's mascot. It breathes and blinks, and shows a verdict on its face. */
+// The guard, Kavach's mascot. It breathes and blinks, and shows a verdict on its face.
 @Composable
-fun Guard(mood: Mood, size: Dp, modifier: Modifier = Modifier, fill: Color = SkyBlue, face: Color = Ink) {
+fun Guard(mood: Mood, size: Dp, modifier: Modifier = Modifier, fill: Color = LocalTone.current.accent, face: Color = LocalTone.current.onAccent) {
     val life = rememberInfiniteTransition(label = "guard")
     val time by life.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "time")
     val enter = remember(mood) { Animatable(0f) }
@@ -99,22 +99,17 @@ fun Guard(mood: Mood, size: Dp, modifier: Modifier = Modifier, fill: Color = Sky
     }
 }
 
-/** A guard that stands still, for lists and buttons. */
+// A guard that stands still, for lists and buttons.
 @Composable
-fun SmallGuard(mood: Mood, size: Dp, modifier: Modifier = Modifier, fill: Color = SkyBlue, face: Color = Ink) {
+fun SmallGuard(mood: Mood, size: Dp, modifier: Modifier = Modifier, fill: Color = LocalTone.current.accent, face: Color = LocalTone.current.onAccent) {
     Canvas(modifier.size(size)) {
         withTransform({ scale(this@Canvas.size.width / 100f, this@Canvas.size.width / 100f, Offset.Zero) }) { guard(fill, face, mood) }
     }
 }
 
-private val Slate = Color(0xFF2B333A)
-private val Grey = Color(0xFF87939A)
-private val Navy = Color(0xFF0D2A57)
 
-/**
- * The ribbon from the website: messages, codes and calls travel around it. They are grey on the left,
- * and come out checked on the right.
- */
+// The ribbon from the website: messages, codes and calls travel around it. They are grey on the
+// left, and come out checked on the right.
 @Composable
 fun RibbonScene(modifier: Modifier = Modifier) {
     val turn = rememberInfiniteTransition(label = "ribbon")
@@ -125,10 +120,10 @@ fun RibbonScene(modifier: Modifier = Modifier) {
         val center = Offset(w / 2, h / 2)
         fun blob(color: Color, x: Float, y: Float, rx: Float, ry: Float) =
             drawOval(color, Offset(x * w - rx * w, y * h - ry * h), Size(rx * 2 * w, ry * 2 * h))
-        blob(Color(0xFFFF7D5C), .02f, .0f, .30f, .20f)
-        blob(Color(0xFFFFD46B), .98f, .02f, .28f, .22f)
-        blob(Color(0xFFFFD46B), .02f, 1.0f, .30f, .18f)
-        blob(Color(0xFFFF7D5C), .98f, 1.0f, .30f, .20f)
+        blob(Scene.glow, .02f, .0f, .30f, .20f)
+        blob(Scene.gold, .98f, .02f, .28f, .22f)
+        blob(Scene.gold, .02f, 1.0f, .30f, .18f)
+        blob(Scene.glow, .98f, 1.0f, .30f, .20f)
         val band = Stroke(w * .15f)
         fun swoosh(color: Color, y1: Float, y2: Float) = drawPath(
             Path().apply {
@@ -137,9 +132,9 @@ fun RibbonScene(modifier: Modifier = Modifier) {
             },
             color, style = band,
         )
-        swoosh(Color(0xFF132F63), .28f, .72f)
-        swoosh(Color(0xFF4A3B10), .78f, .34f)
-        swoosh(Color(0xFF5A2418), .50f, .56f)
+        swoosh(Scene.waves[0], .28f, .72f)
+        swoosh(Scene.waves[1], .78f, .34f)
+        swoosh(Scene.waves[2], .50f, .56f)
 
         val rx = w * .515f
         val ry = h * .43f
@@ -170,8 +165,8 @@ fun RibbonScene(modifier: Modifier = Modifier) {
                 color,
             )
         }
-        half(PI / 2, Slate)
-        half(-PI / 2, Royal)
+        half(PI / 2, Scene.slate)
+        half(-PI / 2, Scene.ribbon)
 
         for (i in 0 until ITEMS) {
             val a = 2 * PI * (time + i / ITEMS.toDouble()) - PI / 2
@@ -193,10 +188,10 @@ fun RibbonScene(modifier: Modifier = Modifier) {
 
 private const val ITEMS = 12
 
-/** One thing on the ribbon, in a 100 x 100 box: a message, a code, a call or the guard itself. */
+// One thing on the ribbon, in a 100 x 100 box: a message, a code, a call or the guard itself.
 private fun DrawScope.item(kind: Int, lit: Boolean) {
-    val tile = if (lit) SkyBlue else Grey
-    val mark = if (lit) Navy else Slate
+    val tile = if (lit) Scene.tile else Scene.grey
+    val mark = if (lit) Ink else Scene.slate
     fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(mark, Offset(x1, y1), Offset(x2, y2), 9f, StrokeCap.Round)
     fun tick() {
         line(34f, 48f, 45f, 59f)
