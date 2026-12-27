@@ -43,6 +43,10 @@
 
 ---
 
+<p align="center">
+  <img src=".github/assets/kavach-ui-demo.svg" alt="Animated tour of the real Kavach screens cut from the product strip: Guard OFF home, Scam File card, Learn lesson and Level complete, Log in, Safe Mode in English and Nepali, the Strange message website hero, and the Welcome back sign-in modal" width="100%">
+</p>
+
 ## 🌐 Try it
 
 | | |
@@ -141,7 +145,7 @@ The website and the Android app share one Supabase project for crowd reports. Ru
 | [`kavach-web/`](kavach-web/) | Website + Node server. `shared/` rules, `server/` accounts & JSON store, `src/home/` homepage, `src/dashboard/` accountholder pages |
 | [`kavachapp/`](kavachapp/) | Android app (Kotlin + Jetpack Compose). `data/` rules & engine, `guard/` message/call guards, `ui/` screens |
 | [`kavachapp/supabase/`](kavachapp/supabase/) | Shared-reports schema (`shared-reports.sql`) and tests |
-| `.github/assets/` | README art (animated wave SVG) |
+| `.github/assets/` | README art — animated wave SVG + real-screen tour (`kavach-ui-demo.svg`, crops in `screens/`) |
 
 Deeper docs: [`kavachapp/README.md`](kavachapp/README.md) · [`kavach-web/README.md`](kavach-web/README.md)
 
@@ -155,10 +159,6 @@ Deeper docs: [`kavachapp/README.md`](kavachapp/README.md) · [`kavach-web/README
 | Tests | Web 44 (`node --test`) · Android unit tests incl. screen captures · engine parity vs. recorded originals |
 
 ---
-
-<p align="center">
-  <img src="kavachapp/app/src/main/res/drawable-nodpi/paper_grain.webp" alt="Kavach paper texture" width="100%">
-</p>
 
 <p align="center">
   <strong>Shanka lagyo? Check gara.</strong> — before you tap, before you pay.<br>
