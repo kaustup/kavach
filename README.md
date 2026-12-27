@@ -154,13 +154,6 @@ Deeper docs: [`kavachapp/README.md`](kavachapp/README.md) · [`kavach-web/README
 | Backend | Supabase (Postgres + publishable key) for shared reports · JSON file store for web accounts |
 | Tests | Web 44 (`node --test`) · Android unit tests incl. screen captures · engine parity vs. recorded originals |
 
-## ⚠️ Honest limits
-
-- Written rules, not AI — a new trick can slip through. It never says a message is *safe*.
-- Phone reports come from users and aren't verified. Moderation is needed before a big public launch.
-- The website can't block calls or read SMS — the block list is there to copy into your phone settings.
-- It's not connected to Nepal Police, eSewa or any bank, and never sends your complaint for you.
-
 ---
 
 <p align="center">
